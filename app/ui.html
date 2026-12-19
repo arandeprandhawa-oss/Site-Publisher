@@ -1,0 +1,1807 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Site Publisher</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f5fd0'/%3E%3Cpath d='M16 23V10m0 0l-5.5 5.5M16 10l5.5 5.5' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/vendor/codemirror.css">
+<style>
+:root{--bg:#f6f4ef;--card:#fffdf9;--ink:#1d2330;--muted:#5f6675;--line:#e4dfd3;--soft:#efece4;--accent:#2f5fd0;--accent-ink:#fff;
+--accent-bg:#e8eefc;--good:#0a7f58;--good-bg:#e6f5ee;--warn:#a85a00;--warn-bg:#fdf3e0;--bad:#b92b4f;--bad-bg:#fdecf0;
+--shadow:0 1px 2px rgba(30,25,10,.06),0 6px 22px rgba(30,25,10,.07);--serif:Georgia,"Iowan Old Style","Times New Roman",serif}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1a1f28;--ink:#e8eaf0;--muted:#a2a9b8;--line:#2b3240;--soft:#222834;
+--accent:#86a8ff;--accent-ink:#0c1220;--accent-bg:#1e2a44;--good:#3ddc9c;--good-bg:#14291f;--warn:#ffb454;--warn-bg:#2b2213;
+--bad:#ff7d9d;--bad-bg:#2e1921;--shadow:0 1px 2px rgba(0,0,0,.4),0 6px 22px rgba(0,0,0,.3)}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--card);flex:none}
+.brand{display:flex;align-items:center;gap:10px;font:700 19px/1 var(--serif);white-space:nowrap}
+.brand i{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--accent);color:var(--accent-ink)}
+.brand i svg{width:16px;height:16px}
+.sitepick{display:flex;align-items:center;gap:8px;min-width:0}
+select,.in{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 10px;min-width:0}
+select{max-width:300px;min-width:150px}
+.grow{flex:1}
+.who{color:var(--muted);font-size:13px;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:7px 13px;white-space:nowrap;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;gap:7px}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:650}
+.btn.primary:hover{filter:brightness(1.08);color:var(--accent-ink)}
+.btn.danger:hover{border-color:var(--bad);color:var(--bad)}
+.btn.small{padding:3px 9px;font-size:13px;border-radius:7px}
+.btn.ghost{border-color:transparent;background:none;color:var(--muted)}
+.btn.ghost:hover{color:var(--accent);border-color:var(--line)}
+.btn:disabled{opacity:.45;cursor:default;pointer-events:none}
+#allclaude svg{width:14px;height:14px;flex:none}
+
+/* layout */
+.work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(360px,460px) minmax(0,1fr)}
+.left{overflow-y:auto;padding:16px 16px 28px;border-right:1px solid var(--line);scrollbar-width:thin}
+.right{display:flex;flex-direction:column;min-width:0;min-height:0}
+.phead{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line);flex:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}
+.seg{flex:none}.seg button{border:0;background:none;padding:6px 12px;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--accent-bg);color:var(--accent);font-weight:650}
+.phint{color:var(--muted);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+iframe{flex:1;border:0;width:100%;background:var(--bg)}
+@media (max-width:900px){body{overflow:auto}.work{display:block}.left{border-right:0;overflow:visible}.right{height:80vh}}
+
+h2{font:700 13px/1.2 Inter,system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin:22px 2px 9px;display:flex;align-items:center;gap:8px}
+h2 .count{font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);background:var(--soft);border-radius:999px;padding:1px 8px;font-size:12px}
+h2 .grow{flex:1}
+.panel{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px}
+
+/* drop zone */
+.drop{border:2px dashed var(--line);border-radius:16px;background:var(--card);padding:22px 18px;text-align:center;transition:border-color .12s,background .12s}
+.drop.over{border-color:var(--accent);background:var(--accent-bg)}
+.drop h1{font:700 23px/1.2 var(--serif);margin:0 0 6px}
+.drop p{margin:0 0 12px;color:var(--muted)}
+.drop .busy{color:var(--accent);font-weight:600}
+body.dragging .drop{border-color:var(--accent);background:var(--accent-bg)}
+
+/* results */
+.res{border-left:4px solid var(--good);background:var(--good-bg);border-radius:10px;padding:10px 13px;margin:9px 0}
+.res.updated{border-color:var(--accent);background:var(--accent-bg)}
+.res.skip,.res.err{border-color:var(--warn);background:var(--warn-bg)}
+.res.err{border-color:var(--bad);background:var(--bad-bg)}
+.res .tag{font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--good)}
+.res.updated .tag{color:var(--accent)}.res.skip .tag{color:var(--warn)}.res.err .tag{color:var(--bad)}
+.res .name{font:700 16px/1.3 var(--serif);margin:2px 0}
+.res .sub{color:var(--muted);font-size:13.5px}
+.res .warnline{color:var(--warn);font-size:13.5px;margin-top:5px}
+.res .acts{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chips span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 9px;color:var(--muted);background:var(--card)}
+
+/* pages */
+.rows{list-style:none;margin:0;padding:0}
+.row{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 4px;border-radius:10px;border:1px solid transparent}
+.row+.row{border-top-color:var(--line);border-radius:0}
+.row:hover{background:var(--soft)}
+.row.dragover{border-top:2px solid var(--accent)}
+.row.sel{background:var(--accent-bg)}
+.grip{cursor:grab;color:var(--muted);padding:2px 3px;user-select:none;font-size:15px;line-height:1;border:0;background:none}
+.rmain{flex:1;min-width:0}
+.rlabel{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsub{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:2px 8px;flex:none}
+.chip.new{background:var(--good-bg);color:var(--good)}.chip.changed{background:var(--accent-bg);color:var(--accent)}
+.chip.index{background:var(--soft);color:var(--muted)}.chip.nocard{background:var(--warn-bg);color:var(--warn)}
+.racts{display:flex;gap:2px;flex:none}
+.icon{border:0;background:none;border-radius:7px;padding:5px 6px;color:var(--muted);display:grid;place-items:center}
+.icon:hover{background:var(--card);color:var(--accent)}
+.icon.del:hover{color:var(--bad)}
+.icon svg{width:16px;height:16px}
+
+/* settings */
+.field{display:grid;gap:5px;margin:0 0 13px}
+.field>span:first-child{font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.03em}
+.field input[type=text],.field textarea{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%}
+.field textarea{resize:vertical;min-height:74px;line-height:1.45}
+.field .hint{font-size:12.5px;color:var(--muted)}
+.zoomrow{display:flex;align-items:center;gap:10px}
+.zoomrow input[type=range]{flex:1;accent-color:var(--accent)}
+.zoomrow output{font-variant-numeric:tabular-nums;font-weight:650;min-width:44px;text-align:right}
+.inline{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+
+.issue{display:flex;gap:8px;font-size:13.5px;padding:5px 0;color:var(--muted)}
+.issue b{flex:none;font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:1px 8px;height:fit-content;margin-top:2px}
+.issue.fix b{background:var(--accent-bg);color:var(--accent)}.issue.warn b{background:var(--warn-bg);color:var(--warn)}.issue.info b{background:var(--soft);color:var(--muted)}
+.note{font-size:13.5px;color:var(--muted);padding:3px 0;display:flex;gap:8px}
+.note time{flex:none;font-variant-numeric:tabular-nums;opacity:.7}
+.note.good{color:var(--good)}.note.bad{color:var(--bad)}.note.warn{color:var(--warn)}
+
+/* editor */
+.back{margin-bottom:10px}
+.ed h1{font:700 22px/1.2 var(--serif);margin:0 0 3px}
+.ed .sub{color:var(--muted);margin:0 0 14px;font-size:13.5px}
+.saved{font-size:12.5px;color:var(--good);font-weight:600}
+
+/* bottom bar */
+.bar{flex:none;display:flex;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid var(--line);background:var(--card)}
+.bar .msg{flex:1;min-width:0;color:var(--muted)}
+.bar .msg b{color:var(--ink)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--good);margin-right:7px}
+.dot.on{background:var(--warn)}
+.btn.big{padding:9px 20px;font-size:16px}
+
+/* setup + dialogs */
+.setup{flex:1;display:grid;place-items:center;padding:24px;overflow:auto}
+.setup .box{max-width:620px;width:100%;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:30px 32px}
+.setup h1{font:700 30px/1.15 var(--serif);margin:0 0 8px}
+.setup p{color:var(--muted);margin:0 0 16px}
+.sites{display:grid;gap:8px;margin:14px 0}
+.sites button{text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:11px 14px}
+.sites button:hover{border-color:var(--accent)}
+.sites b{display:block;font:700 17px/1.2 var(--serif)}
+.sites small{color:var(--muted)}
+dialog{border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);box-shadow:0 20px 70px rgba(0,0,0,.35);max-width:min(520px,92vw);width:100%}
+dialog::backdrop{background:rgba(10,12,16,.5)}
+.dlg{padding:22px 24px}
+.dlg h1{font:700 22px/1.2 var(--serif);margin:0 0 8px}
+.dlg p{color:var(--muted);margin:0 0 14px}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
+.steps{list-style:none;padding:0;margin:8px 0 0}
+.steps li{padding:5px 0 5px 28px;position:relative;color:var(--muted)}
+.steps li::before{content:"";position:absolute;left:4px;top:10px;width:12px;height:12px;border-radius:50%;border:2px solid var(--accent);border-top-color:transparent;animation:spin .8s linear infinite}
+.steps li.done{color:var(--ink)}
+.steps li.done::before{animation:none;border:0;background:var(--good);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' stroke='black' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' stroke='black' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;width:16px;height:16px;left:2px;top:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.steps li::before{animation:none}}
+.live{background:var(--good-bg);border-radius:11px;padding:11px 14px;margin-top:12px;word-break:break-all}
+.live a{color:var(--good);font-weight:650}
+.errbox{background:var(--bad-bg);color:var(--bad);border-radius:11px;padding:11px 14px;margin-top:12px}
+/* quick fix */
+.qf{list-style:none;margin:6px 0 0;padding:0;max-height:52vh;overflow-y:auto}
+.qf li{display:grid;grid-template-columns:74px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.qf li:first-child{border-top:0}
+.qf .lv{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:2px 0;text-align:center;height:fit-content;margin-top:2px}
+.qf .ok .lv{background:var(--good-bg);color:var(--good)}.qf .fixed .lv{background:var(--accent-bg);color:var(--accent)}
+.qf .warn .lv,.qf .todo .lv{background:var(--warn-bg);color:var(--warn)}.qf .bad .lv{background:var(--bad-bg);color:var(--bad)}
+.qf .info .lv{background:var(--soft);color:var(--muted)}
+.qf b{display:block;font-weight:650}.qf span{color:var(--muted);font-size:13.5px}
+.qfsum{background:var(--soft);border-radius:11px;padding:10px 14px;margin:12px 0 0}
+.linkbtn{border:0;background:none;color:var(--muted);text-decoration:underline;padding:0;font-size:13px}
+.linkbtn:hover{color:var(--bad)}
+
+/* review + claude */
+.rv h1{font:700 22px/1.2 var(--serif);margin:0 0 4px}
+.rv .sub{color:var(--muted);margin:0 0 6px;font-size:13.5px}
+.rvacts{position:sticky;bottom:-28px;background:var(--bg);padding:12px 0 14px;margin-top:6px;display:flex;gap:8px;align-items:center}
+.banner{border-left:4px solid var(--accent);background:var(--accent-bg);border-radius:10px;padding:10px 13px;margin:0 0 12px}
+.banner b{display:block;font:700 16px/1.3 var(--serif)}
+.banner .acts{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.chip.claude{background:var(--accent-bg);color:var(--accent)}
+.rlabel{cursor:pointer}.rlabel:hover{color:var(--accent)}
+.tools{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 13px}
+.sec{font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.03em;margin:16px 0 7px;border-top:1px solid var(--line);padding-top:13px}
+.steps2{margin:0 0 12px;padding-left:1.25em;color:var(--muted)}.steps2 li{margin:5px 0}.steps2 b{color:var(--ink)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all}
+dialog.wide{max-width:min(620px,94vw)}
+
+/* code editor */
+.work.coding{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.left.code{padding:0;display:flex;flex-direction:column;overflow:hidden}
+.cbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;flex:none}
+.cbar.two{background:var(--card)}
+.cname{font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:38ch}
+.cstate{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:2px 9px;background:var(--good-bg);color:var(--good)}
+.cstate.dirty{background:var(--warn-bg);color:var(--warn)}
+.cbar label{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted);white-space:nowrap}
+.cbar select{max-width:230px;min-width:120px;padding:4px 8px;font-size:13.5px}
+.chint{font-size:12.5px;color:var(--muted);padding:6px 12px;border-bottom:1px solid var(--line);flex:none}
+#pv-inspect[aria-pressed="true"]{background:var(--accent-bg);border-color:var(--accent);color:var(--accent);font-weight:650}
+#pv-inspect svg{width:14px;height:14px;flex:none}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;min-width:0}
+.crumbs button{border:0;background:none;color:var(--muted);padding:1px 5px;border-radius:5px;font:inherit;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumbs button:hover{background:var(--soft);color:var(--ink)}
+.crumbs button[aria-current="true"]{background:color-mix(in srgb,#e8590c 14%,transparent);color:#c2410c;font-weight:600}
+.crumbs i{color:var(--muted);opacity:.6;font-style:normal}
+.ename{font:600 13.5px ui-monospace,Menlo,Consolas,monospace;color:#c2410c;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chint b{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:500;background:var(--soft);border-radius:5px;padding:0 5px}
+#codehost,#elemhost{flex:1;min-height:0;position:relative}
+#codehost .CodeMirror,#elemhost .CodeMirror{position:absolute;inset:0;height:auto;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--card);color:var(--ink)}
+#codehost textarea.plain,#elemhost textarea.plain{position:absolute;inset:0;width:100%;height:100%;border:0;padding:12px;resize:none;background:var(--card);font:13.5px/1.55 ui-monospace,Menlo,Consolas,monospace}
+.CodeMirror-gutters{background:var(--bg);border-right:1px solid var(--line)}
+.CodeMirror-linenumber{color:var(--muted);opacity:.75}
+.CodeMirror-activeline-background{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.CodeMirror-cursor{border-left-color:var(--ink)}
+.CodeMirror-selected{background:color-mix(in srgb,var(--accent) 24%,transparent)!important}
+.CodeMirror-matchingtag{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.cm-fold{background:var(--soft);color:var(--muted)!important;border-radius:5px;font-style:italic}
+.cm-searching{background:color-mix(in srgb,#ffb000 45%,transparent)}
+.CodeMirror-dialog{background:var(--card);color:var(--ink);border-bottom:1px solid var(--line);padding:6px 10px}
+.CodeMirror-dialog input{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--ink);width:22em!important}
+.CodeMirror-dialog button{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:1px 8px;margin-left:4px}
+@media (prefers-color-scheme:dark){
+.cm-s-default .cm-tag{color:#7fc1ff}.cm-s-default .cm-attribute{color:#b8a6ff}.cm-s-default .cm-string{color:#f0b47a}
+.cm-s-default .cm-comment{color:#7d8798}.cm-s-default .cm-keyword{color:#ff8fb0}.cm-s-default .cm-def,.cm-s-default .cm-variable-2{color:#8fd6ff}
+.cm-s-default .cm-number,.cm-s-default .cm-atom{color:#8fe0b0}.cm-s-default .cm-property,.cm-s-default .cm-qualifier{color:#c7d0e0}
+.cm-s-default .cm-variable,.cm-s-default .cm-operator{color:var(--ink)}.cm-s-default .cm-meta,.cm-s-default .cm-bracket{color:#a2a9b8}
+.cm-s-default .cm-builtin,.cm-s-default .cm-variable-3,.cm-s-default .cm-type{color:#e7c06b}.cm-s-default .cm-error{color:#ff7d9d}
+}
+@media (max-width:900px){.left.code{height:78vh}}
+/* password */
+.btn.lockon{border-color:color-mix(in srgb,var(--good) 45%,var(--line));color:var(--good)}
+.btn.lockon:hover{border-color:var(--good);color:var(--good)}
+.lockchip{display:inline-flex;align-items:center;gap:5px;margin-left:10px;font-size:12px;font-weight:700;color:var(--good);background:var(--good-bg);border-radius:999px;padding:1px 9px;vertical-align:1px}
+.lockchip svg{width:12px;height:12px}
+.pwrow{display:flex;gap:7px;align-items:stretch}
+.pwrow input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:600 17px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.01em}
+.pwrow input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.pwrow input[readonly]{background:var(--soft)}
+.pwrow .btn{padding:7px 11px}
+.pwlead{display:flex;gap:12px;align-items:flex-start;margin:0 0 14px}
+.pwlead i{flex:none;width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:var(--accent-bg);color:var(--accent)}
+.pwlead i.on{background:var(--good-bg);color:var(--good)}
+.pwlead i svg{width:20px;height:20px}
+.pwlead h1{margin:0 0 2px}.pwlead p{margin:0}
+.callout{border-left:4px solid var(--warn);background:var(--warn-bg);border-radius:10px;padding:9px 12px;margin:12px 0 0;font-size:13.5px;color:var(--ink)}
+.callout b{display:block;color:var(--warn);margin-bottom:1px}
+.callout a{color:inherit}
+.pwnote{font-size:13px;color:var(--muted);margin:10px 0 0}
+.btn.imgoff{border-color:color-mix(in srgb,var(--warn) 45%,var(--line));color:var(--warn)}
+.btn.imgoff:hover{border-color:var(--warn);color:var(--warn)}
+.lockchip.img{color:var(--warn);background:var(--warn-bg)}
+.pwlead i.off{background:var(--warn-bg);color:var(--warn)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:0 0 6px;font-size:14px}
+.facts b{font-variant-numeric:tabular-nums}
+.facts span{color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:11px;box-shadow:var(--shadow);z-index:50;max-width:min(680px,92vw)}
+.toast.bad{background:var(--bad);color:#fff}
+/* select several pages */
+.rows.selecting .grip{display:none}
+.cbx{width:18px;height:18px;flex:none;accent-color:var(--accent);margin:0 4px 0 6px;cursor:pointer}
+.rows.selecting .row{cursor:pointer}
+.row.picked{background:var(--accent-bg)}
+.selbar{position:sticky;bottom:-28px;margin:8px -8px -6px;padding:10px 12px;background:var(--card);border-top:1px solid var(--line);border-radius:0 0 14px 14px;display:flex;flex-wrap:wrap;gap:7px;align-items:center;z-index:2}
+.selbar b{font-size:14px;margin-right:4px}
+.selbar .grow{flex:1}
+.selbar .btn svg{width:14px;height:14px}
+h2 .btn.small{font:inherit;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none}
+/* images window */
+.choice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:8px 0;cursor:pointer}
+.choice.on{border-color:var(--accent);background:var(--accent-bg)}
+.choice input{margin-top:4px;accent-color:var(--accent)}
+.choice b{display:block}
+.choice span{color:var(--muted);font-size:13.5px}
+.btn.dangerfill{border-color:var(--bad);color:var(--bad)}
+.btn.dangerfill:hover{background:var(--bad);color:#fff}
+/* is it new or a replacement */
+.why{display:flex;gap:7px;align-items:flex-start;font-size:13.5px;margin-top:6px;color:var(--ink)}
+.why i{font-style:normal;color:var(--good);font-weight:800;flex:none}
+.res.ask{border-color:var(--warn);background:var(--warn-bg)}.res.ask .tag{color:var(--warn)}
+.res.photos{border-color:var(--warn);background:var(--warn-bg)}.res.photos .tag{color:var(--warn)}
+.notright{display:flex;gap:8px;align-items:center;margin-top:9px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.notright select{font-size:13px;padding:3px 8px;max-width:250px}
+.cmp{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;margin-top:7px;color:var(--muted)}
+.cmp b{color:var(--ink);font-weight:600}
+/* instructions files */
+.mdedit{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace!important;min-height:280px!important}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3.5m0 0L3.8 7.7M8 3.5l4.2 4.2"/></svg></i>Site Publisher</div>
+  <div class="sitepick" id="sitepick" hidden>
+    <select id="sites" aria-label="Website"></select>
+    <button class="btn ghost" id="newsite">+ New website</button>
+  </div>
+  <span class="grow"></span>
+  <button class="btn" id="imgbtn" hidden title="Show or hide the photos on the live site"></button>
+  <button class="btn" id="lockbtn" hidden title="Put a password on this site"></button>
+  <button class="btn" id="quickfix" hidden title="Check the site, GitHub and the live site, and repair what can be repaired"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 2.2a3.4 3.4 0 00-3.5 4.6L2.3 11.2a1.4 1.4 0 002 2l4.4-4.4a3.4 3.4 0 004.6-3.5l-2.1 2.1-1.9-.5-.5-1.9z"/></svg>Quick fix</button>
+  <a class="btn" id="livelink" target="_blank" rel="noopener" hidden>Open live site &#8599;</a>
+  <span class="who" id="who"></span>
+  <button class="btn ghost" id="quit" title="Close Site Publisher">Quit</button>
+</header>
+
+<div class="setup" id="setup" hidden><div class="box" id="setupbox"></div></div>
+
+<div class="work" id="work" hidden>
+  <div class="left" id="left"></div>
+  <div class="right">
+    <div class="phead">
+      <div class="seg" role="group" aria-label="Preview">
+        <button id="pv-index" aria-pressed="true">Index page</button>
+        <button id="pv-site" aria-pressed="false">Whole site</button>
+      </div>
+      <div class="seg" id="pv-ba" role="group" aria-label="Version" hidden>
+        <button id="pv-before" aria-pressed="false">Before</button>
+        <button id="pv-after" aria-pressed="true">After</button>
+      </div>
+      <span class="phint" id="phint">This is how it will look once published. Click a card to edit it.</span>
+      <span class="grow"></span>
+      <button class="btn small" id="pv-inspect" aria-pressed="false" title="Hover over the page to see its parts, click one to edit its HTML (Esc to stop)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 13.5H3.2a.7.7 0 01-.7-.7V3.2a.7.7 0 01.7-.7h9.6a.7.7 0 01.7.7v3.3"/><path d="M8 8l2 6.5 1.3-2.7L14 10.5z"/></svg>Inspect</button>
+      <a class="btn small" id="pv-open" target="_blank" rel="noopener">Open in a tab &#8599;</a>
+    </div>
+    <iframe id="frame" title="Preview of your site"></iframe>
+  </div>
+</div>
+
+<footer class="bar" id="bar" hidden>
+  <div class="msg" id="barmsg"></div>
+  <button class="btn" id="undo" hidden>Undo last publish</button>
+  <button class="btn danger" id="discard" hidden>Discard changes</button>
+  <button class="btn primary big" id="publish">Publish</button>
+</footer>
+
+<input type="file" id="replpick" accept=".html,.htm" hidden>
+<dialog id="dlg"><div class="dlg" id="dlgbody"></div></dialog>
+
+<script src="/vendor/codemirror.js"></script>
+<script>
+"use strict";
+let S = null;            // state from the app
+let editing = null;      // file being edited in the card editor
+let pvMode = "index";    // preview: index | site
+let pvRev = 0;           // bump to reload the preview
+let focusNext = false;   // scroll the preview to the highlighted card on next load
+let busy = "";
+let pvOld = false;       // while looking at a change: show how it was before
+let edOrig = null;       // the card as it was when the editor opened, for Cancel
+let inspecting = false;  // hover over the preview to pick an element
+let elem = null;         // the element open in the element editor
+let selecting = false;   // the pages list shows checkboxes
+const picked = new Set(); // pages checked while selecting
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ICON = {
+  claude:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 1.8v12.4M1.8 8h12.4M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8"/></svg>',
+  swap:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h9.5M10 3l2.5 2.5L10 8M13 10.5H3.5M6 8l-2.5 2.5L6 13"/></svg>',
+  code:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/></svg>',
+  edit:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 2.6l2.2 2.2L5.6 12.6 2.8 13.2l.6-2.8z"/></svg>',
+  up:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5L8 5.5l4 4"/></svg>',
+  down:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5l4 4 4-4"/></svg>',
+  del:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>',
+  image:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="1.8"/><circle cx="5.8" cy="6.6" r="1.2"/><path d="M2.5 11.5l3.4-3.2 2.4 2.2 2.1-1.8 3.1 2.6"/></svg>',
+  imageoff:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3H12.2A1.8 1.8 0 0114 4.8v7.4M12 13H3.8A1.8 1.8 0 012 11.2V4.8c0-.6.3-1.1.7-1.4"/><path d="M2.5 11.5l3.4-3.2 2.4 2.2"/><path d="M1.8 1.8l12.4 12.4"/></svg>',
+  lock:'<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="10" height="7" rx="1.8"/><path d="M5.3 7V5a2.7 2.7 0 015.4 0v2"/></svg>',
+  eye:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>'
+};
+
+// ---- talking to the app ----------------------------------------------------
+async function api(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-SP": "1"}, body: JSON.stringify(body || {})});
+  const d = await r.json().catch(() => ({error: "The app did not answer."}));
+  if (!r.ok) { toast(d.error || "Something went wrong.", true); throw new Error(d.error); }
+  S = d; return d;
+}
+async function act(path, body, reload = true) {
+  try { await api(path, body); if (reload) pvRev++; render(); return true; }
+  catch (e) { render(); return false; }
+}
+async function refresh() {
+  try { const r = await fetch("/api/state"); S = await r.json(); } catch (e) { S = null; }
+  render();
+}
+let toastTimer;
+function toast(text, bad) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = text; t.setAttribute("role", "status");
+  document.body.appendChild(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), bad ? 9000 : 3500);
+}
+
+// ---- dialogs ---------------------------------------------------------------
+function dialog(html) { $("dlgbody").innerHTML = html; if (!$("dlg").open) $("dlg").showModal(); }
+function closeDialog() { if ($("dlg").open) $("dlg").close(); }
+function confirmBox(title, text, yes, danger) {
+  return new Promise(res => {
+    dialog(`<h1>${esc(title)}</h1><p>${esc(text)}</p><div class="acts"><button class="btn" id="dno">Cancel</button><button class="btn ${danger ? "danger" : "primary"}" id="dyes">${esc(yes)}</button></div>`);
+    $("dno").onclick = () => { closeDialog(); res(false); };
+    $("dyes").onclick = () => { closeDialog(); res(true); };
+    $("dlg").oncancel = () => res(false);
+  });
+}
+function promptBox(title, text, value, yes) {
+  return new Promise(res => {
+    dialog(`<h1>${esc(title)}</h1><p>${esc(text)}</p><label class="field"><input type="text" id="dval" value="${esc(value)}"></label><div class="acts"><button class="btn" id="dno">Cancel</button><button class="btn primary" id="dyes">${esc(yes)}</button></div>`);
+    const done = v => { closeDialog(); res(v); };
+    $("dno").onclick = () => done(null);
+    $("dyes").onclick = () => done($("dval").value.trim());
+    $("dval").onkeydown = e => { if (e.key === "Enter") done($("dval").value.trim()); };
+    $("dlg").oncancel = () => res(null);
+    $("dval").focus(); $("dval").select();
+  });
+}
+
+// ---- render ----------------------------------------------------------------
+function render() {
+  const site = S && S.site;
+  $("who").textContent = S && S.account ? "Signed in as " + S.account : "";
+  $("sitepick").hidden = !(S && S.signedIn && S.sites.length);
+  $("work").hidden = !site; $("bar").hidden = !site; $("setup").hidden = !!site;
+  $("livelink").hidden = !site || site.isNew; $("quickfix").hidden = !site; $("lockbtn").hidden = !site;
+  $("imgbtn").hidden = !site;
+  if (site) { const off = site.images && site.images.off; $("imgbtn").className = "btn" + (off ? " imgoff" : ""); $("imgbtn").innerHTML = (off ? ICON.imageoff : ICON.image) + (off ? "Images off" : "Images"); $("imgbtn").title = off ? "The live site is shown without its photos. Turn them back on" : "Take the photos off the live site"; }
+  if (site) { const on = site.lock && site.lock.on; $("lockbtn").className = "btn" + (on ? " lockon" : ""); $("lockbtn").innerHTML = ICON.lock + (on ? "Password on" : "Password"); $("lockbtn").title = on ? "This site has a password. Change it or turn it off" : "Put a password on this site"; }
+  if (!S) { setup(`<h1>Site Publisher is not running</h1><p>The app was closed. Open "Site Publisher" again from its folder, then reload this page.</p>`); return; }
+  if (S.signedIn) {
+    const sel = $("sites"), cur = site ? site.repo : "";
+    const names = S.sites.slice(); if (cur && !names.includes(cur)) names.unshift(cur);
+    sel.innerHTML = (cur ? "" : `<option value="">Choose a website…</option>`) + names.map(n => `<option ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("");
+  }
+  if (!site) return renderSetup();
+  $("livelink").href = site.url;
+  if (editing && !site.tabs.find(t => t.file === editing)) editing = null;
+  if (coding && !site.tabs.find(t => t.file === coding)) { coding = null; cm = null; codeDirty = false; }
+  if (elem && (!site.tabs.find(t => t.file === elem.file) || coding)) { elem = null; ecm = null; }
+  if (site.review) { coding = null; cm = null; codeDirty = false; editing = null; elem = null; ecm = null; inspecting = false; } else pvOld = false;
+  $("work").classList.toggle("coding", !!(coding || elem)); $("left").classList.toggle("code", !!(coding || elem));
+  if (site.review) renderReview();
+  else if (coding) { if (!$("codehost")) renderCode(); updateCodeBar(); }
+  else if (elem) { if (!$("elemhost")) renderElem(); updateElemBar(); }
+  else if (document.activeElement && $("left").contains(document.activeElement) && ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName) && editing) updateEditorChrome();
+  else if (editing) renderEditor(); else renderLeft();
+  renderBar(); renderPreview();
+}
+function setup(html) { $("setupbox").innerHTML = html; }
+function renderSetup() {
+  if (!S.tools.git || !S.tools.gh) {
+    const miss = [!S.tools.git && "Git", !S.tools.gh && "the GitHub CLI"].filter(Boolean).join(" and ");
+    setup(`<h1>One thing to set up first</h1><p>Site Publisher uses ${esc(miss)} to put your pages on GitHub, and ${miss.includes(" and ") ? "they are" : "it is"} not installed on this computer yet.</p>
+      <div class="inline"><button class="btn primary" id="s-install">Install ${esc(miss)}</button><button class="btn" id="s-check">Check again</button></div>
+      <p style="margin-top:14px">A window opens and installs it. When that window says Done, come back here and press Check again.</p>`);
+    $("s-install").onclick = () => act("/api/install", {}, false);
+    $("s-check").onclick = () => act("/api/refresh", {}, false);
+    return;
+  }
+  if (!S.signedIn) {
+    setup(`<h1>Sign in to GitHub</h1><p>Your websites live on GitHub. Sign in once and Site Publisher remembers it.</p>
+      <div class="inline"><button class="btn primary" id="s-login">Sign in to GitHub</button><button class="btn" id="s-check">I have signed in</button></div>
+      <p style="margin-top:14px">A window opens with a short code and your browser asks you to approve it. Then come back here.</p>`);
+    $("s-login").onclick = () => act("/api/login", {}, false);
+    $("s-check").onclick = () => act("/api/refresh", {}, false);
+    return;
+  }
+  if (busy) { setup(`<h1>${esc(busy)}</h1><p>The first time takes a little longer, because the whole site is downloaded.</p>`); return; }
+  const list = S.sites.map(n => `<button data-open="${esc(n)}"><b>${esc(n)}</b><small>${esc(S.account.toLowerCase())}.github.io/${esc(n)}/</small></button>`).join("");
+  setup(`<h1>Which website?</h1><p>${S.sites.length ? "Pick the site you want to add pages to." : "You do not have a website on GitHub Pages yet."}${S.sitesError ? " " + esc(S.sitesError) : ""}</p>
+    <div class="sites">${list}</div><button class="btn" id="s-new">+ Make a new website</button>`);
+  document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openSite(b.dataset.open));
+  $("s-new").onclick = newSite;
+}
+async function openSite(repo) {
+  if (!repo) return;
+  if (!(await leaveCode())) { render(); return; }
+  coding = null; cm = null;
+  busy = "Opening " + repo + "…"; editing = null; if (S) S.site = null; render();
+  try { await api("/api/open", {repo}); } catch (e) {}
+  busy = ""; pvRev++; render();
+}
+async function newSite() {
+  const name = await promptBox("New website", "What should it be called? This also becomes its web address.", "", "Create");
+  if (!name) return;
+  await act("/api/newsite", {title: name});
+}
+
+function hotNames() {
+  const site = S.site, out = [];
+  if (editing) out.push(editing.split("/").pop());
+  site.tabs.forEach(t => { if (t.status === "new" || t.status === "changed") { const n = t.file.split("/").pop(); if (!t.isIndex && !out.includes(n)) out.push(n); } });
+  return out;
+}
+let lastPv = "";
+function renderPreview() {
+  const site = S.site, base = `http://127.0.0.1:${S.previewPort}/`;
+  $("pv-index").hidden = !site.hasIndex;
+  if (!site.hasIndex && pvMode === "index") pvMode = "site";
+  $("pv-index").setAttribute("aria-pressed", pvMode === "index"); $("pv-site").setAttribute("aria-pressed", pvMode === "site");
+  const rv = site.review, old = rv && pvOld ? `&tree=${rv.tree}` : "";
+  $("pv-ba").hidden = !rv; $("pv-before").setAttribute("aria-pressed", !!old); $("pv-after").setAttribute("aria-pressed", !old);
+  let url, open;
+  if (inspecting && pvMode === "site") pvMode = site.hasIndex ? "index" : (site.tabs[0] ? site.tabs[0].file : "site");
+  if (inspecting && pvMode === "site") inspecting = false;
+  $("pv-inspect").hidden = !!rv; $("pv-inspect").setAttribute("aria-pressed", inspecting);
+  if (inspecting) {
+    const file = pvFile();
+    open = base + file.split("/").map(encodeURIComponent).join("/"); url = `${open}?inspect=1&r=${pvRev}`;
+    $("phint").textContent = coding ? "Inspect: click a part of the page to find its code on the left. Esc to stop."
+      : "Inspect: hover to see the parts of the page, click one to edit its HTML. Esc to stop.";
+  } else if (pvMode === "index") {
+    const path = site.indexFile.split("/").map(encodeURIComponent).join("/");
+    open = base + path;
+    url = rv ? `${open}?keep=1&r=${pvRev}${old}` : `${open}?sp=1&r=${pvRev}${focusNext ? "&focus=1" : ""}#${encodeURIComponent(JSON.stringify(hotNames()))}`;
+    $("phint").textContent = rv ? (old ? "The index page as it was before this change." : "The index page with this change.") : "This is how the index page will look once published. Click a card to edit it.";
+  } else if (pvMode === "site") {
+    open = base + "index.html"; url = `${open}?r=${pvRev}`;
+    $("phint").textContent = "The whole site with its tab bar, running from this computer.";
+  } else {
+    open = base + pvMode.split("/").map(encodeURIComponent).join("/"); url = `${open}?keep=1&r=${pvRev}${old}`;
+    $("phint").textContent = (rv ? (old ? "Before: " : "After: ") : "") + pvMode.split("/").pop();
+  }
+  $("pv-open").href = open;
+  const key = url.replace(/&focus=1/, "");
+  if (key !== lastPv) { lastPv = key; $("frame").src = url; }
+  focusNext = false;
+}
+
+function renderBar() {
+  const site = S.site, n = site.pending;
+  if (site.review) {
+    $("barmsg").innerHTML = `<span class="dot on"></span><b>You are looking at a change.</b> Nothing is kept until you press Keep it.`;
+    $("publish").disabled = true; $("discard").hidden = true; $("undo").hidden = true; return;
+  }
+  const seal = !!(site.lock && site.lock.on && site.lock.known && site.lock.sealed === false && !site.isNew);
+  if (site.isNew) $("barmsg").innerHTML = `<span class="dot on"></span><b>New website, not on GitHub yet.</b> Add your pages, then press Publish.`;
+  else if (n) $("barmsg").innerHTML = `<span class="dot on"></span><b>${n} file${n === 1 ? "" : "s"} changed.</b> Nothing is live until you press Publish.`;
+  else if (seal) $("barmsg").innerHTML = `<span class="dot on"></span><b>Your pages on GitHub can still be downloaded without the password.</b> Press Publish to lock them too.`;
+  else $("barmsg").innerHTML = `<span class="dot"></span>Everything here is published.`;
+  if (site.lock && site.lock.on) $("barmsg").innerHTML += `<span class="lockchip" title="Visitors need the password to open the site">${ICON.lock}Password on</span>`;
+  if (site.images && site.images.off) $("barmsg").innerHTML += `<span class="lockchip img" title="The live site and this preview are shown without photos">${ICON.imageoff}Images off</span>`;
+  $("publish").disabled = !(n || site.isNew || seal) || S.job.running;
+  $("discard").hidden = !n || site.isNew;
+  $("undo").hidden = !site.canUndo;
+  $("undo").title = site.canUndo ? "Take back: " + site.canUndo : "";
+}
+
+function renderLeft() {
+  const site = S.site;
+  let h = `<div class="drop" id="drop"><h1>Drop pages here</h1>
+    <p>HTML files, or the zip you downloaded. You see a preview first; the tab, index card and totals are done for you.</p>
+    <div class="inline" style="justify-content:center"><button class="btn primary" id="browse">Choose files…</button><button class="btn" id="newpage" title="Opens Claude with your instructions file. Claude asks for the lecture PDF and builds the page.">Make a new page with Claude</button><input type="file" id="pick" multiple accept=".html,.htm,.zip" hidden></div>
+    <p class="busy" id="dropbusy" hidden style="margin:12px 0 0"></p></div>`;
+
+  if ((site.inbox || []).length) {
+    const n = site.inbox.length;
+    h += `<div class="banner" style="margin-top:12px"><b>Claude finished ${n === 1 ? "a new page" : n + " new files"}</b>${esc(site.inbox.slice(0, 3).join(", "))}${n > 3 ? " and more" : ""}. Look at it before anything changes.
+      <div class="acts"><button class="btn small primary" id="inbox-take">Preview it</button><button class="btn small" id="inbox-ignore">Ignore</button></div></div>`;
+  }
+  (site.claudeReady || []).forEach(f => {
+    const t = site.tabs.find(x => x.file === f); if (!t) return;
+    h += `<div class="banner" style="margin-top:12px"><b>Claude saved a new version of “${esc(t.label)}”</b>Look at it before anything changes.
+      <div class="acts"><button class="btn small primary" data-take="${esc(f)}">Preview it</button><button class="btn small" data-ignore="${esc(f)}">Ignore</button></div></div>`;
+  });
+
+  [...picked].forEach(f => { if (!site.tabs.find(t => t.file === f)) picked.delete(f); });
+  const allPicked = site.tabs.length && picked.size === site.tabs.length;
+  const headBtns = !site.tabs.length ? "" : selecting
+    ? `<button class="btn small" id="selall">${allPicked ? "Select none" : "Select all"}</button>`
+    : `<button class="btn small" id="selstart" title="Check several pages, then delete their photos, send them to Claude or remove them together">☑ Select</button><button class="btn small" id="allclaude" title="Hands Claude a light copy of every page at once. Pages Claude changes come back here to preview.">${ICON.claude}Send all pages to Claude</button>`;
+  h += `<h2>Pages <span class="count">${site.tabs.length}</span><span class="grow"></span>${headBtns}</h2><div class="panel" style="padding:6px 8px"><ul class="rows${selecting ? " selecting" : ""}" id="rows">`;
+  site.tabs.forEach((t, i) => {
+    const c = t.card, on = picked.has(t.file);
+    const sub = t.isIndex ? "The page of cards" : c ? [c.num, c.title].filter(Boolean).join(" · ") : t.file.split("/").pop();
+    h += `<li class="row${selecting && on ? " picked" : ""}" draggable="${selecting ? "false" : "true"}" data-file="${esc(t.file)}" data-i="${i}">
+      ${selecting ? `<input type="checkbox" class="cbx" data-pick ${on ? "checked" : ""} aria-label="Select ${esc(t.label)}">` : `<button class="grip" aria-hidden="true" tabindex="-1" title="Drag to reorder">⠿</button>`}
+      <div class="rmain"><div class="rlabel" data-view title="Look at this page">${esc(t.label)}</div><div class="rsub">${esc(sub)}</div></div>
+      ${t.isIndex ? `<span class="chip index">Index</span>` : ""}${!t.isIndex && site.hasIndex && !c ? `<span class="chip nocard">No card</span>` : ""}
+      ${t.status === "new" ? `<span class="chip new">New</span>` : t.status === "changed" ? `<span class="chip changed">Changed</span>` : ""}
+      ${selecting ? "" : `<div class="racts">
+        <button class="icon" data-edit="${esc(t.file)}" title="${t.isIndex ? "Tab name and more" : "Edit the card, tab name and more"}" aria-label="Edit ${esc(t.label)}">${ICON.edit}</button>
+        <button class="icon" data-code="${esc(t.file)}" title="Edit this page's code" aria-label="Edit the code of ${esc(t.label)}">${ICON.code}</button>
+        <button class="icon" data-claude="${esc(t.file)}" title="Edit this page with Claude" aria-label="Edit ${esc(t.label)} with Claude">${ICON.claude}</button>
+        <button class="icon" data-repl="${esc(t.file)}" title="Replace this page with a file" aria-label="Replace ${esc(t.label)} with a file">${ICON.swap}</button>
+        <button class="icon del" data-del title="Remove this page" aria-label="Remove ${esc(t.label)}">${ICON.del}</button>
+      </div>`}</li>`;
+  });
+  h += `</ul>`;
+  if (selecting) {
+    const n = picked.size, none = n ? "" : "disabled";
+    h += `<div class="selbar"><b>${n ? n + " selected" : "Check the pages you want"}</b>
+      <button class="btn small" id="sel-photos" ${none} title="Delete the photos from these pages">${ICON.imageoff}Delete their photos</button>
+      <button class="btn small" id="sel-claude" ${none} title="Hand Claude a light copy of just these pages">${ICON.claude}Send to Claude</button>
+      <button class="btn small danger" id="sel-remove" ${none} title="Take these pages and their cards off the site">${ICON.del}Remove pages</button>
+      <span class="grow"></span><button class="btn small primary" id="sel-done">Done</button></div>`;
+  }
+  h += `</div>`;
+
+  h += `<h2>Site</h2><div class="panel">
+    <label class="field"><span>Name shown in the tab bar</span><input type="text" id="title" value="${esc(site.title)}"></label>
+    <div class="field" style="margin-bottom:${site.hasIndex ? 0 : 13}px"><span>Zoom for every page</span>
+      <div class="zoomrow"><input type="range" id="zoom" min="50" max="150" step="5" value="${site.zoom}" aria-label="Zoom for every page"><output id="zoomout">${site.zoom}%</output></div>
+      <span class="hint">100% is normal size. Applies on screens wider than a phone.</span></div>
+    <div class="inline" style="margin-top:13px">${site.hasIndex ? "" : `<button class="btn" id="mkindex">Make an index page with a card for every page</button>`}<button class="btn" id="rebuild" title="Writes the tab bar, index totals and zoom again. Use it after updating Site Publisher.">Rebuild the tab bar</button></div>
+  </div>`;
+
+  if (site.issues.length) {
+    h += `<h2>Checks <span class="count">${site.issues.length}</span></h2><div class="panel">`;
+    site.issues.forEach(x => h += `<div class="issue ${esc(x.level)}"><b>${x.level === "fix" ? "Will fix" : x.level === "warn" ? "Check" : "Note"}</b><span>${esc(x.text)}</span></div>`);
+    if (site.issues.some(x => x.level === "fix")) h += `<button class="btn small" id="tidy" style="margin-top:8px">Fix these now</button>`;
+    h += `</div>`;
+  }
+  if (S.notes.length) {
+    h += `<h2>Activity</h2><div class="panel">` + S.notes.slice().reverse().slice(0, 12).map(n => `<div class="note ${esc(n.kind)}"><time>${esc(n.t)}</time><span>${esc(n.text)}</span></div>`).join("") + `</div>`;
+  }
+  h += `<p class="note" style="margin-top:18px;justify-content:space-between"><span>Site Publisher ${esc(S.version)}</span>${site.repoUrl ? `<a href="${esc(site.repoUrl)}" target="_blank" rel="noopener" style="color:inherit">Files on GitHub ↗</a>` : ""}</p>`;
+
+  const left = $("left"), y = left.scrollTop;
+  left.innerHTML = h; left.scrollTop = y;
+  wireLeft();
+}
+
+function wireLeft() {
+  const site = S.site;
+  $("browse").onclick = async () => {
+    if (S.fake || !navigator.userAgent.includes("Windows")) { $("pick").click(); return; }
+    setDropBusy("Choose your files in the window that just opened…");
+    let ok = false, fallback = false;
+    try { const r = await fetch("/api/browse", {method: "POST", headers: {"Content-Type": "application/json", "X-SP": "1"}, body: "{}"}); const d = await r.json();
+      if (r.ok) { S = d; ok = !!(d.reply && d.reply.length); } else if (d.error === "nodialog") fallback = true; else toast(d.error, true); } catch (e) { fallback = true; }
+    setDropBusy("");
+    if (fallback) { $("pick").click(); return; }
+    if (ok) afterImport(); else render();
+  };
+  $("pick").onchange = e => { if (e.target.files.length) upload([...e.target.files].map(f => ({file: f, path: f.name}))); };
+  document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openEditor(b.dataset.edit));
+  document.querySelectorAll("[data-code]").forEach(b => b.onclick = () => openCode(b.dataset.code));
+  $("newpage").onclick = newPageDialog;
+  if ($("allclaude")) $("allclaude").onclick = askClaudeAll;
+  if ($("inbox-take")) $("inbox-take").onclick = async () => { if (await post("/api/newpage/take", {}) !== null) afterImport(); else render(); };
+  if ($("inbox-ignore")) $("inbox-ignore").onclick = () => act("/api/newpage/ignore", {}, false);
+  document.querySelectorAll("[data-claude]").forEach(b => b.onclick = () => askClaudePage(b.dataset.claude));
+  document.querySelectorAll("[data-repl]").forEach(b => b.onclick = () => replacePage(b.dataset.repl));
+  document.querySelectorAll("[data-take]").forEach(b => b.onclick = () => takeClaude(b.dataset.take));
+  document.querySelectorAll("[data-ignore]").forEach(b => b.onclick = () => act("/api/claude/ignore", {file: b.dataset.ignore}, false));
+  if ($("selstart")) $("selstart").onclick = () => { selecting = true; picked.clear(); renderLeft(); };
+  if ($("selall")) $("selall").onclick = () => { if (picked.size === site.tabs.length) picked.clear(); else site.tabs.forEach(t => picked.add(t.file)); renderLeft(); };
+  if ($("sel-done")) $("sel-done").onclick = () => { selecting = false; picked.clear(); renderLeft(); };
+  if ($("sel-photos")) $("sel-photos").onclick = () => photosDialog([...picked]);
+  if ($("sel-claude")) $("sel-claude").onclick = () => askClaudeAll([...picked]);
+  if ($("sel-remove")) $("sel-remove").onclick = async () => {
+    const files = [...picked], labels = site.tabs.filter(t => picked.has(t.file)).map(t => t.label), ix = site.tabs.find(t => t.isIndex && picked.has(t.file));
+    const ok = await confirmBox(`Remove ${files.length} page${files.length === 1 ? "" : "s"}?`, `${labels.slice(0, 4).map(l => "“" + l + "”").join(", ")}${labels.length > 4 ? " and " + (labels.length - 4) + " more" : ""} and their cards will be taken off the site${ix ? ". One of them is your index page" : ""}. Nothing changes online until you publish.`, "Remove them", true);
+    if (ok && await act("/api/remove-many", {files})) { picked.clear(); selecting = false; render(); }
+  };
+  document.querySelectorAll("#rows .row").forEach(row => {
+    const file = row.dataset.file, i = +row.dataset.i, t = site.tabs[i];
+    if (selecting) {
+      const flip = () => { if (picked.has(file)) picked.delete(file); else picked.add(file); renderLeft(); };
+      row.onclick = e => { if (e.target.matches("[data-pick]")) return; flip(); };
+      row.querySelector("[data-pick]").onchange = flip;
+      return;
+    }
+    row.querySelector("[data-view]").onclick = () => { pvMode = t.isIndex ? "index" : file; renderPreview(); };
+    row.querySelector("[data-del]").onclick = async () => {
+      const ok = await confirmBox("Remove this page?", `“${t.label}” and its card will be taken off the site${t.isIndex ? ". This is your index page" : ""}. Nothing changes online until you publish.`, "Remove", true);
+      if (ok) act("/api/remove", {file});
+    };
+    row.ondragstart = e => { e.dataTransfer.setData("text/sp-row", String(i)); e.dataTransfer.effectAllowed = "move"; };
+    row.ondragover = e => { if ([...e.dataTransfer.types].includes("text/sp-row")) { e.preventDefault(); row.classList.add("dragover"); } };
+    row.ondragleave = () => row.classList.remove("dragover");
+    row.ondrop = e => { row.classList.remove("dragover"); const from = e.dataTransfer.getData("text/sp-row"); if (from !== "") { e.preventDefault(); e.stopPropagation(); move(+from, i); } };
+  });
+  $("title").onchange = e => act("/api/title", {title: e.target.value});
+  $("zoom").oninput = e => { $("zoomout").textContent = e.target.value + "%"; };
+  $("zoom").onchange = e => act("/api/zoom", {zoom: +e.target.value});
+  if ($("mkindex")) $("mkindex").onclick = () => act("/api/makeindex", {});
+  if ($("tidy")) $("tidy").onclick = () => act("/api/tidy", {});
+  $("rebuild").onclick = async () => { if (await act("/api/tidy", {})) toast(S.site.pending ? "Rebuilt. Press Publish to put it online." : "Already up to date."); };
+}
+// ---- look before you keep --------------------------------------------------
+function resultHtml(r, canRedo) {
+  const ask = r.action === "added" && r.maybe && !r.picked;
+  const kind = r.action === "photos" ? "photos" : ask ? "ask" : r.action === "added" ? "" : r.action === "updated" || r.action === "replaced-index" ? "updated" : r.action === "error" ? "err" : "skip";
+  const tag = ask ? "Your call" : r.action === "photos" ? "Photos deleted" : r.source === "claude" && !r.match ? "From Claude" : {added: "New page", updated: r.replaced || (r.match && r.match.kind !== "name") ? "Replacement" : "New version", "skipped-index": "Left out", error: "Problem", assets: "Files added", "replaced-index": "New index page", "added-index": "Index added"}[r.action] || r.action;
+  const cf = r.cardFields;
+  let h = `<div class="res ${kind}"><div class="tag">${esc(tag)}</div><div class="name">${esc(cf ? [cf.num, cf.title].filter(Boolean).join(" · ") : (r.label || r.name))}</div>`;
+  const dropped = r.dropped ? r.dropped.split("/").pop() : "";
+  if (dropped && (r.match || r.maybe || dropped !== (r.file || "").split("/").pop())) h += `<div class="sub">You dropped <span class="mono">${esc(dropped)}</span></div>`;
+  if (r.action === "updated" && r.match) h += `<div class="why"><i>✓</i><span><b>Replaces “${esc(r.match.label)}”.</b> ${esc(r.match.why)}</span></div>`;
+  else if (ask) h += `<div class="why"><i style="color:var(--warn)">?</i><span><b>This might be a new version of “${esc(r.maybe.label)}”.</b> ${esc(r.maybe.why)} For now it is added as a new page.</span></div>` +
+    (r.maybe.cmp ? `<div class="cmp"><span>Title</span><b>${esc(r.maybe.cmp.title)}</b><span>Sections</span><b>${esc(r.maybe.cmp.sections)}</b></div>` : "");
+  else if (r.action === "added" && r.picked === "new") h += `<div class="why"><i>✓</i><span><b>New page,</b> as you chose.</span></div>`;
+  else if (r.action === "added" && r.dropped) h += `<div class="why"><i>✓</i><span><b>New page.</b> No page on the site is close to it, so it gets its own tab and card.</span></div>`;
+  if (cf) h += `<div class="sub">${esc(cf.text)}</div><div class="chips">${cf.meta.map(m => `<span>${esc(m)}</span>`).join("")}</div>`;
+  if (r.message) h += `<div class="sub">${esc(r.message)}</div>`;
+  if (r.renamed_from) h += `<div class="sub">Replaces “${esc(r.renamed_from)}”.</div>`;
+  if (r.action === "updated" && r.card === "kept") h += `<div class="sub">Its index card keeps the words it already had.</div>`;
+  if (r.action === "updated" && r.card === "rebuilt") h += `<div class="sub">Its index card was rebuilt from the new page.</div>`;
+  (r.warnings || []).forEach(w => h += `<div class="warnline">${esc(w)}</div>`);
+  if (canRedo && r.dropped && (r.action === "added" || r.action === "updated") && !ask) {
+    const site = S.site, cur = r.action === "updated" ? r.file : "new";
+    const others = site.tabs.filter(t => !t.isIndex && t.file !== r.file && !(site.review.items || []).some(x => x !== r && x.file === t.file && x.action === "added"));
+    h += `<div class="notright">Not right? <select data-redo="${esc(r.dropped)}" aria-label="What this file should be">
+      <option value="">${cur === "new" ? "Keep: add as a new page" : "Keep: replace " + esc((r.match && r.match.label) || r.label)}</option>
+      ${cur !== "new" ? `<option value="new">Add it as a new page instead</option>` : ""}
+      ${others.map(t => `<option value="${esc(t.file)}">Replace ${esc(t.label)}</option>`).join("")}</select></div>`;
+  }
+  h += `<div class="acts">`;
+  if (ask && canRedo) h += `<button class="btn small primary" data-redo-to="${esc(r.maybe.file)}" data-redo-of="${esc(r.dropped)}">Replace ${esc(r.maybe.label)}</button><button class="btn small" data-asnew="${esc(r.dropped)}">Keep it as a new page</button>`;
+  if (r.file && r.action !== "error") h += `<button class="btn small" data-look="${esc(r.file)}">Look at the page</button>`;
+  if (r.file && cf) h += `<button class="btn small" data-lookcard="${esc(r.file)}">Look at its card</button>`;
+  if (r.token) h += `<button class="btn small" data-useindex="${esc(r.token)}">Replace my index page with it</button><button class="btn small" data-aspage="${esc(r.token)}">Add it as a normal page</button>`;
+  return h + `</div></div>`;
+}
+function renderReview() {
+  const rv = S.site.review, n = rv.items.filter(r => r.file).length;
+  let h = `<div class="rv"><h1>Check it before you keep it</h1>
+    <p class="sub">This is only a preview: nothing has been kept yet. Look on the right, switch between <b>Before</b> and <b>After</b>, then keep it or cancel.</p>`;
+  rv.items.forEach(r => h += resultHtml(r, rv.canRedo));
+  h += `<div class="rvacts"><button class="btn danger" id="rv-cancel">Cancel, put it back</button><span class="grow"></span><button class="btn primary big" id="rv-keep">Keep ${n > 1 ? "them" : "it"}</button></div></div>`;
+  const left = $("left"), y = left.scrollTop; left.innerHTML = h; left.scrollTop = y;
+  $("rv-keep").onclick = async () => { await act("/api/review/keep", {}); pvMode = S.site.hasIndex ? "index" : "site"; focusNext = true; render(); };
+  $("rv-cancel").onclick = async () => { await act("/api/review/cancel", {}); pvMode = S.site.hasIndex ? "index" : "site"; render(); toast("Cancelled. Everything is back the way it was."); };
+  document.querySelectorAll("[data-look]").forEach(b => b.onclick = () => { pvMode = b.dataset.look; renderPreview(); });
+  document.querySelectorAll("[data-lookcard]").forEach(b => b.onclick = () => { pvMode = "index"; pvOld = false; renderPreview(); });
+  document.querySelectorAll("[data-useindex]").forEach(b => b.onclick = () => act("/api/useindex", {token: b.dataset.useindex}));
+  const redo = async (dropped, to) => {
+    const sc = $("left").scrollTop;
+    if (await post("/api/review/redo", {choices: {[dropped]: to}}) !== null) { pvRev++; const it = S.site.review.items.find(x => x.dropped === dropped); if (it && it.file) pvMode = it.file; render(); $("left").scrollTop = sc; }
+    else render();
+  };
+  document.querySelectorAll("[data-redo]").forEach(sel => sel.onchange = () => { if (sel.value) redo(sel.dataset.redo, sel.value); });
+  document.querySelectorAll("[data-redo-to]").forEach(b => b.onclick = () => redo(b.dataset.redoOf, b.dataset.redoTo));
+  document.querySelectorAll("[data-asnew]").forEach(b => b.onclick = () => redo(b.dataset.asnew, "new"));
+  document.querySelectorAll("[data-aspage]").forEach(b => b.onclick = () => act("/api/useindex", {token: b.dataset.aspage, asPage: true}));
+}
+function afterImport() {
+  pvRev++; pvOld = false;
+  const rv = S.site.review, items = (rv ? rv.items : (S.reply || [])), withFile = items.filter(r => r.file && r.action !== "error");
+  if (rv) pvMode = withFile.length === 1 && withFile[0].hadBefore ? withFile[0].file : (S.site.hasIndex ? "index" : (withFile[0] ? withFile[0].file : "site"));
+  else { const bad = items.find(r => r.message); if (bad) toast(`${bad.name}: ${bad.message}`, bad.action === "error"); }
+  render(); $("left").scrollTop = 0;
+}
+
+// ---- quick fix -------------------------------------------------------------
+async function quickFix() {
+  if (!S || !S.site) return;
+  if (S.site.review) { toast("Keep or cancel the change you are looking at first.", true); return; }
+  if (coding && !(await leaveCode())) return;
+  await flushEditor();
+  $("dlg").classList.add("wide");
+  const shut = () => { $("dlg").classList.remove("wide"); closeDialog(); render(); };
+  dialog(`<h1>Quick fix</h1><ul class="steps"><li>Checking your pages, cards and tab bar</li><li>Checking GitHub</li><li>Checking the live site</li></ul><p style="margin:12px 0 0">This takes a few seconds.</p>`);
+  $("dlg").oncancel = () => $("dlg").classList.remove("wide");
+  const items = await post("/api/fix", {});
+  if (!items) { shut(); return; }
+  pvRev++;
+  const word = {ok: "Good", fixed: "Fixed", warn: "Check", bad: "Problem", info: "Note", todo: "To do"};
+  const has = a => items.some(x => x.action === a), n = k => items.filter(x => x.level === k).length;
+  let sum;
+  if (n("bad")) sum = "Something needs attention. Use the button below.";
+  else if (has("publish")) sum = n("fixed") ? `Fixed ${n("fixed")} thing${n("fixed") === 1 ? "" : "s"} on this computer. Publish to put ${n("fixed") === 1 ? "it" : "them"} online.` : "Everything checks out here. You have changes that are not published yet.";
+  else if (has("again")) sum = "GitHub is still working. Check again in a minute.";
+  else if (n("fixed")) sum = `Fixed ${n("fixed")} thing${n("fixed") === 1 ? "" : "s"}. Nothing else is needed.` + (n("warn") ? " Have a look at the items marked Check." : "");
+  else if (n("warn")) sum = "No repairs were needed, but have a look at the items marked Check.";
+  else sum = "Everything checks out. Nothing needed fixing.";
+  let h = `<h1>Quick fix</h1><ul class="qf">` + items.map(x => `<li class="${esc(x.level)}"><div class="lv">${word[x.level] || ""}</div><div><b>${esc(x.title)}</b>${x.detail ? `<span>${esc(x.detail)}</span>` : ""}</div></li>`).join("") + `</ul>
+    <div class="qfsum">${esc(sum)}</div><div class="acts">`;
+  if (!S.site.isNew) h += `<button class="linkbtn" id="qf-reset" style="margin-right:auto">Start over with a fresh copy from GitHub</button>`;
+  if (has("rebuild")) h += `<button class="btn primary" id="qf-rebuild">Ask GitHub to build again</button>`;
+  if (!S.site.isNew) h += `<button class="btn" id="qf-fresh">Open the live site fresh</button>`;
+  h += `<button class="btn" id="qf-again">Check again</button>`;
+  h += has("publish") ? `<button class="btn" id="qf-close">Close</button><button class="btn primary" id="qf-publish">Publish now</button>` : `<button class="btn ${has("rebuild") ? "" : "primary"}" id="qf-close">Close</button>`;
+  dialog(h + `</div>`);
+  $("qf-close").onclick = shut;
+  $("qf-again").onclick = quickFix;
+  if ($("qf-fresh")) $("qf-fresh").onclick = () => window.open(S.site.url + (S.site.url.includes("?") ? "&" : "?") + "fresh=" + Date.now(), "_blank", "noopener");
+  if ($("qf-publish")) $("qf-publish").onclick = () => { shut(); publish(); };
+  if ($("qf-rebuild")) $("qf-rebuild").onclick = async () => { if (await post("/api/fix/rebuild", {}) !== null) { toast("Asked GitHub to build again. Give it a minute, then press Check again."); $("qf-rebuild").disabled = true; } };
+  if ($("qf-reset")) $("qf-reset").onclick = async () => {
+    const n2 = S.site.pending;
+    $("dlg").classList.remove("wide");
+    if (!(await confirmBox("Start over with a fresh copy?", `The copy of the site on this computer is deleted and downloaded again from GitHub.${n2 ? ` Your ${n2} unpublished change${n2 === 1 ? "" : "s"} will be lost.` : " Nothing is lost: everything here is already published."}`, "Start over", true))) return;
+    busy = "Downloading a fresh copy…"; const keep = S.site.repo; S.site = null; editing = null; coding = null; render();
+    await post("/api/fix/fresh", {}); busy = ""; pvRev++; if (!S.site) await refresh(); render();
+  };
+}
+$("quickfix").onclick = quickFix;
+
+// ---- replace a page with a file --------------------------------------------
+let replTarget = null;
+async function replacePage(file) {
+  if (coding && !(await leaveCode())) return;
+  await flushEditor();
+  replTarget = file; $("replpick").value = ""; $("replpick").click();
+}
+$("replpick").onchange = e => { const f = e.target.files[0]; if (f && replTarget) upload([{file: f, path: f.name}], replTarget); };
+
+// ---- hand a page (or a card) to Claude --------------------------------------
+async function post(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-SP": "1"}, body: JSON.stringify(body || {})});
+  const d = await r.json().catch(() => ({error: "The app did not answer."}));
+  if (!r.ok) { toast(d.error || "Something went wrong.", true); return null; }
+  S = d; return d.reply || {};
+}
+async function openClaude(body, webQ) {
+  const r = await post("/api/claude/open", body);
+  if (r && !r.opened) location.href = r.link;       // not on Windows: let the browser hand the link over
+  return !!r;
+}
+async function askClaudePage(file) {
+  if (coding && !(await leaveCode())) return;
+  await flushEditor();
+  const c = await post("/api/claude/copy", {file}); if (!c) return;
+  renderLeftSoon();
+  const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  $("dlg").classList.add("wide");
+  dialog(`<h1>Edit this page with Claude</h1>
+    <p>A light copy is ready: ${kb(c.copyBytes)} instead of ${kb(c.fullBytes)}, with the photos and math folded into markers so Claude can read it.</p>
+    <ol class="steps2">
+      <li><b>Press Open in Claude.</b> A new task opens with the page attached and the instructions filled in.</li>
+      <li><b>Type what you want changed</b> at the end of the message and send it. Claude asks once to use the folder; say yes.</li>
+      <li><b>Come back here.</b> When Claude saves the page, a “Preview it” notice appears. You see before and after, then keep it or cancel.</li>
+    </ol>
+    <div class="inline"><button class="btn primary" id="cl-open">Open in Claude</button><button class="btn" id="cl-chat">Open a normal chat instead</button><button class="btn" id="cl-show">Show the file</button></div>
+    <p style="margin:14px 0 0;font-size:13.5px">In a normal chat, drag the file in yourself and paste the instructions (they are copied when you press the button). If Claude gives you a file to download, use the Replace button on the page.</p>
+    <p class="mono" style="margin:10px 0 0;color:var(--muted)">${esc(c.path)}</p>
+    <div class="acts"><button class="btn" id="cl-close">Close</button></div>`);
+  const done = () => { $("dlg").classList.remove("wide"); closeDialog(); render(); };
+  $("cl-close").onclick = done; $("dlg").oncancel = () => { $("dlg").classList.remove("wide"); };
+  $("cl-open").onclick = async () => { if (await openClaude({kind: "task", file})) toast("Claude is opening. Come back here when it has saved the page."); };
+  $("cl-chat").onclick = async () => { try { await navigator.clipboard.writeText(c.ask); } catch (e) {} await openClaude({kind: "chat", q: c.ask}); post("/api/reveal", {file}); };
+  $("cl-show").onclick = () => post("/api/reveal", {file}).then(r => { if (r && S.fake) toast(r.path); });
+}
+async function askClaudeAll(files) {
+  if (coding && !(await leaveCode())) return;
+  await flushEditor();
+  const some = Array.isArray(files) && files.length;
+  const btn = $(some ? "sel-claude" : "allclaude"); if (btn) { btn.disabled = true; btn.lastChild.textContent = "Making copies…"; }
+  const c = await post("/api/claude/all", some ? {files} : {});
+  if (c && some) { selecting = false; picked.clear(); }
+  if (!c) { render(); return; }
+  renderLeftSoon();
+  const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  $("dlg").classList.add("wide");
+  dialog(`<h1>${c.some ? `Send ${c.count} page${c.count === 1 ? "" : "s"} to Claude` : "Send all pages to Claude"}</h1>
+    <p>${c.count === 1 ? "A light copy of the page is" : `Light copies of ${c.some ? "the" : "all"} ${c.count} pages are`} ready: ${kb(c.copyBytes)} instead of ${kb(c.fullBytes)}, with the photos and math folded into markers so Claude can read them. A list of the pages in tab order goes with them.</p>
+    <ol class="steps2">
+      <li><b>Press Open in Claude.</b> A new task opens with ${c.folderOnly ? "the folder of pages" : c.some ? (c.count === 1 ? "the page" : "these pages") : "every page"} attached and the instructions filled in.</li>
+      <li><b>Type what you want</b> at the end of the message and send it: a question about the pages, or changes to some or all of them. Claude asks once to use the folder; say yes.</li>
+      <li><b>Come back here.</b> For every page Claude changes, a “Preview it” notice appears. You see before and after for each one, then keep it or cancel.</li>
+    </ol>
+    <div class="inline"><button class="btn primary" id="ca-open">Open in Claude</button><button class="btn" id="ca-chat">Open a normal chat instead</button><button class="btn" id="ca-show">Show the zip</button></div>
+    <p style="margin:14px 0 0;font-size:13.5px">In a normal chat, drag the zip in yourself (${kb(c.zipBytes)}, every page in one file) and paste the instructions (they are copied when you press the button). If Claude gives you pages to download, drop them on this window or use Replace on each page.</p>
+    <p class="mono" style="margin:10px 0 0;color:var(--muted)">${esc(c.folder)}</p>
+    <div class="acts"><button class="btn" id="ca-close">Close</button></div>`);
+  const done = () => { $("dlg").classList.remove("wide"); closeDialog(); render(); };
+  $("ca-close").onclick = done; $("dlg").oncancel = () => { $("dlg").classList.remove("wide"); };
+  $("ca-open").onclick = async () => { if (await openClaude({kind: "all"})) toast("Claude is opening. Come back here when it has saved the pages."); };
+  $("ca-chat").onclick = async () => { try { await navigator.clipboard.writeText(c.ask); } catch (e) {} await openClaude({kind: "allchat"}); post("/api/reveal", {file: "@all"}); };
+  $("ca-show").onclick = () => post("/api/reveal", {file: "@all"}).then(r => { if (r && S.fake) toast(r.path); });
+}
+function renderLeftSoon() { if (S && S.site && !S.site.review && !coding && !editing) renderLeft(); }
+async function takeClaude(file) {
+  if (coding && !(await leaveCode())) return;
+  await flushEditor(); editing = null; coding = null; cm = null;
+  if (await post("/api/claude/take", {file}) !== null) afterImport(); else render();
+}
+// notice when Claude has saved a page (an edited one, or a brand-new one)
+setInterval(async () => {
+  if (!S || !S.site || S.site.review || document.hidden || S.job.running || $("dlg").open) return;
+  try {
+    const r = await fetch("/api/claude/ready"); const d = await r.json();
+    const was = JSON.stringify([S.site.claudeReady || [], S.site.inbox || []]);
+    if (JSON.stringify([d.ready, d.inbox]) !== was) {
+      const more = d.inbox.length > (S.site.inbox || []).length;
+      const edited = d.ready.find(f => !(S.site.claudeReady || []).includes(f));
+      S.site.claudeReady = d.ready; S.site.inbox = d.inbox;
+      if (more) toast("Claude finished a new page. Press Preview it.");
+      else if (edited) { const t = S.site.tabs.find(x => x.file === edited); toast(`Claude saved a new version of \u201c${t ? t.label : "a page"}\u201d.`); }
+      if (!coding && !editing) { renderLeft(); $("left").scrollTop = 0; }
+    }
+  } catch (e) {}
+}, 4000);
+
+// ---- a brand-new page, made by Claude ---------------------------------------
+async function newPageDialog() {
+  if (coding && !(await leaveCode())) return;
+  let info;
+  try { const r = await fetch("/api/newpage"); info = await r.json(); if (!r.ok) throw new Error(info.error); } catch (e) { toast(e.message || "Could not get that ready.", true); return; }
+  $("dlg").classList.add("wide");
+  const draw = () => {
+    dialog(`<h1>Make a new page</h1>
+      <p>Claude (or ChatGPT) gets your instructions, asks for the lecture PDF, and builds the page. With Claude, the page shows up here by itself to preview. With ChatGPT, you drop it here.</p>
+      <label class="field"><span>Instructions to follow</span>
+        <span class="inline"><select id="np-md" style="flex:1;max-width:none;min-width:150px">${info.files.length ? "" : `<option value="">No instructions file yet</option>`}${info.files.map(f => `<option ${f === info.chosen ? "selected" : ""}>${esc(f)}</option>`).join("")}</select>
+        <button type="button" class="btn small" id="np-new" title="Write a new instructions file">+ New file…</button>
+        <button type="button" class="btn small" id="np-edit" ${info.chosen ? "" : "disabled"} title="Change the chosen instructions file">Edit</button>
+        <button type="button" class="btn small" id="np-add" title="Copy a .md file from somewhere else into Site Publisher's instructions folder">Use a different file…</button><input type="file" id="np-file" accept=".md,.txt" hidden></span>
+        <span class="hint">Remembered for this website. The files are in Site Publisher's instructions folder.</span></label>
+      <ol class="steps2">
+        <li><b>Press Open in Claude.</b> A new task opens with the instructions, your current index page and a list of your pages attached.</li>
+        <li><b>Send the message.</b> Claude asks for the lecture PDF: attach it. Claude also asks once to use the folder; say yes.</li>
+        <li><b>Come back here when Claude is done.</b> A \u201cPreview it\u201d notice appears. Keep it, and the tab and index card are made for you. Then Publish.</li>
+      </ol>
+      <div class="inline"><button class="btn primary" id="np-open">Open in Claude</button><button class="btn" id="np-gpt" title="Copies the message and opens ChatGPT in your browser">Open in ChatGPT</button><button class="btn" id="np-chat">Open a normal Claude chat</button><button class="btn" id="np-show">Show the folder</button></div>
+      <p style="margin:14px 0 0;font-size:13.5px">In a normal chat or ChatGPT, drag the files in from that folder yourself. When you get the page to download, drop it on this window: Site Publisher works out whether it is a new page or replaces one.</p>
+      <p class="mono" style="margin:10px 0 0;color:var(--muted)">${esc(info.folder)}</p>
+      <div class="acts"><button class="btn" id="np-close">Close</button></div>`);
+    $("dlg").oncancel = () => $("dlg").classList.remove("wide");
+    $("np-close").onclick = () => { $("dlg").classList.remove("wide"); closeDialog(); render(); };
+    $("np-md").onchange = e => { info.chosen = e.target.value; $("np-edit").disabled = !info.chosen; };
+    $("np-add").onclick = () => $("np-file").click();
+    $("np-file").onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const d = await saveInstrFile(f, true); if (!d) { draw(); return; }
+      info = d; info.chosen = d.saved; draw();
+    };
+    const back = d => { if (d) { info = d; if (d.saved && d.use) info.chosen = d.saved; } draw(); };
+    $("np-new").onclick = () => mdEditor({files: info.files, chosen: info.chosen, folder: info.instrFolder, template: info.template}, back);
+    $("np-edit").onclick = () => mdEditor({files: info.files, chosen: info.chosen, folder: info.instrFolder, original: info.chosen}, back);
+    $("np-gpt").onclick = async () => {
+      if (!info.chosen) { toast("Choose an instructions file first.", true); return; }
+      const w = window.open("https://chatgpt.com/", "_blank");
+      try { if (w) w.opener = null; } catch (e) {}
+      const setup = await post("/api/newpage/setup", {md: info.chosen, kind: "gpt"}); if (!setup) return;
+      let copied = false; try { await navigator.clipboard.writeText(setup.ask); copied = true; } catch (e) {}
+      post("/api/reveal", {file: "@inbox"});
+      gptSteps(setup, copied, !!w);
+    };
+    const go = async kind => {
+      if (!info.chosen) { toast("Choose an instructions file first.", true); return; }
+      const setup = await post("/api/newpage/setup", {md: info.chosen}); if (!setup) return;
+      if (kind === "newchat") { try { await navigator.clipboard.writeText(setup.ask); } catch (e) {} post("/api/reveal", {file: "@inbox"}); }
+      if (await openClaude({kind})) toast("Claude is opening. Come back here when it has finished the page.");
+    };
+    $("np-open").onclick = () => go("new");
+    $("np-chat").onclick = () => go("newchat");
+    $("np-show").onclick = () => post("/api/reveal", {file: "@inbox"}).then(r => { if (r && S.fake) toast(r.path); });
+  };
+  draw();
+}
+
+// ChatGPT cannot save into a folder, so the page comes back by drag and drop.
+function gptSteps(setup, copied, opened) {
+  $("dlg").classList.add("wide");
+  dialog(`<h1>Open in ChatGPT</h1>
+    <p>ChatGPT cannot save into your folders, so a few steps are done by hand. Everything else is the same.</p>
+    <ol class="steps2">
+      <li><b>${copied ? "The message is copied." : "Copy the message"}</b> ${opened ? "ChatGPT opened in your browser:" : "Open chatgpt.com in your browser,"} click in the message box and paste (Ctrl+V).${copied ? "" : " Press Copy the message below first."}</li>
+      <li><b>Attach these files</b> by dragging them in from the folder that opened:<div class="chips" style="margin-top:6px">${setup.attached.map(n => `<span>${esc(n)}</span>`).join("")}</div></li>
+      <li><b>Attach the lecture PDF</b> and send.</li>
+      <li><b>Download the page ChatGPT makes and drop it on this window.</b> Site Publisher works out whether it is new or replaces a page, and shows you a preview.</li>
+    </ol>
+    <div class="inline"><button class="btn" id="gp-copy">${copied ? "Copy the message again" : "Copy the message"}</button>${opened ? "" : `<a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">Open ChatGPT ↗</a>`}<button class="btn" id="gp-show">Show the folder</button></div>
+    <p class="mono" style="margin:10px 0 0;color:var(--muted)">${esc(setup.folder)}</p>
+    <div class="acts"><button class="btn primary" id="gp-done">Done</button></div>`);
+  $("gp-copy").onclick = () => copyText(setup.ask, "Message copied. Paste it into ChatGPT.");
+  $("gp-show").onclick = () => post("/api/reveal", {file: "@inbox"}).then(r => { if (r && S.fake) toast(r.path); });
+  $("gp-done").onclick = () => { $("dlg").classList.remove("wide"); closeDialog(); render(); };
+  $("dlg").oncancel = () => $("dlg").classList.remove("wide");
+  if (copied) toast("Message copied." + (opened ? " ChatGPT is opening in your browser." : ""));
+}
+
+// ---- instructions files (.md): write a new one, or change one ----------------
+// opts: {files, chosen, folder, original}. done(info) is called with the new list when the window closes.
+async function mdEditor(opts, done) {
+  const editing = !!opts.original;
+  let text = editing ? "" : (opts.template || ""), name = editing ? opts.original : "", start = opts.template ? "@template" : "";
+  if (editing) {
+    const r = await post("/api/instr/read", {name: opts.original}); if (!r) { done(null); return; }
+    text = r.text; name = r.name;
+  }
+  const draw = () => {
+    dialog(`<h1>${editing ? "Edit " + esc(opts.original) : "New instructions file"}</h1>
+      <p>${editing ? "Change the instructions the AI follows. Saving replaces this file." : "Write the instructions the AI (Claude or ChatGPT) follows when it makes a page. The starting file already asks for the section buttons that follow you as you scroll, and for a search bar on the index. It is saved in Site Publisher's <b>instructions</b> folder, next to the others."}</p>
+      <div class="inline" style="gap:10px;align-items:flex-end;margin-bottom:13px">
+        <label class="field" style="flex:1;margin:0;min-width:220px"><span>File name</span><input type="text" id="md-name" value="${esc(name)}" placeholder="my-instructions.md"></label>
+        ${editing ? "" : `<label class="field" style="margin:0"><span>Start from</span><select id="md-start">${opts.template ? `<option value="@template" ${start === "@template" ? "selected" : ""}>Site Publisher's starting file</option>` : ""}<option value="" ${start === "" ? "selected" : ""}>A blank file</option>${opts.files.map(f => `<option value="${esc(f)}" ${f === start ? "selected" : ""}>A copy of ${esc(f)}</option>`).join("")}</select></label>`}
+      </div>
+      <label class="field"><span>Instructions</span><textarea class="mdedit" id="md-text" spellcheck="true" placeholder="# What the page should have&#10;&#10;- …">${esc(text)}</textarea></label>
+      <p class="mono" style="margin:0;color:var(--muted)" id="md-where"></p>
+      <div class="acts"><button class="btn" id="md-cancel">Cancel</button><button class="btn" id="md-save">Save</button><button class="btn primary" id="md-use">Save and use it for this website</button></div>`);
+    const where = () => { const n = $("md-name").value.trim(); $("md-where").textContent = n ? (opts.folder || "instructions") + (/\\/.test(opts.folder || "") ? "\\" : "/") + (/\.(md|txt)$/i.test(n) ? n : n + ".md") : ""; };
+    $("md-name").oninput = () => { name = $("md-name").value; where(); };
+    $("md-text").oninput = () => { text = $("md-text").value; };
+    where();
+    if ($("md-start")) $("md-start").onchange = async e => {
+      const was = start, typed = $("md-text").value.trim() && $("md-text").value !== (opts.template || "");
+      start = e.target.value;
+      const what = start === "@template" ? "Site Publisher's starting file" : start ? "a copy of " + start : "nothing (a blank file)";
+      if (typed && !(await confirmBox("Replace what you typed?", "The text box is filled with " + what + ".", "Replace"))) { start = was; draw(); return; }
+      if (start === "@template") text = opts.template;
+      else if (start) { const r = await post("/api/instr/read", {name: start}); if (r) { text = r.text; if (!name.trim()) name = start.replace(/(\.md|\.txt)$/i, "") + "-copy.md"; } }
+      else text = "";
+      draw();
+    };
+    const save = async use => {
+      name = $("md-name").value.trim(); text = $("md-text").value;
+      if (!name) { toast("Give the file a name.", true); $("md-name").focus(); return; }
+      let res = await postRaw("/api/instr/save", {name, text, original: opts.original || "", use});
+      if (res.status === 409) {
+        if (!(await confirmBox("Replace the file?", res.data.error + " Saving replaces it with what you typed.", "Replace it", true))) { draw(); return; }
+        res = await postRaw("/api/instr/save", {name, text, original: opts.original || "", use, overwrite: true});
+      }
+      if (!res.ok) { toast(res.data.error || "Could not save the file.", true); draw(); return; }
+      const d = res.data.reply; d.use = use;
+      toast(`Saved ${d.saved}.` + (use ? " It is used for this website." : ""));
+      done(d);
+    };
+    $("md-save").onclick = () => save(false);
+    $("md-use").onclick = () => save(true);
+    $("md-cancel").onclick = () => done(null);
+    $("dlg").oncancel = e => { e.preventDefault(); done(null); };
+    setTimeout(() => (editing ? $("md-text") : $("md-name")).focus(), 30);
+  };
+  draw();
+}
+async function postRaw(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-SP": "1"}, body: JSON.stringify(body || {})});
+  const data = await r.json().catch(() => ({error: "The app did not answer."}));
+  if (r.ok) S = data;
+  return {ok: r.ok, status: r.status, data};
+}
+// Save a .md file the person dropped or chose. Asks before replacing a different file with the same name.
+async function saveInstrFile(file, use) {
+  const send = async extra => {
+    const r = await fetch("/api/instructions", {method: "POST", headers: Object.assign({"X-SP": "1", "X-Name": encodeURIComponent(file.name), "X-Use": use ? "1" : "0"}, extra || {}), body: file});
+    return {ok: r.ok, status: r.status, data: await r.json().catch(() => ({error: "The app did not answer."}))};
+  };
+  let r = await send();
+  if (r.status === 409) {
+    const ans = await new Promise(res => {
+      dialog(`<h1>${esc(file.name)} is already there</h1><p>Your instructions folder already has a different file with this name.</p>
+        <div class="acts"><button class="btn" id="dx-no">Cancel</button><button class="btn" id="dx-both">Keep both</button><button class="btn danger" id="dx-yes">Replace it</button></div>`);
+      $("dx-no").onclick = () => res(""); $("dx-both").onclick = () => res("both"); $("dx-yes").onclick = () => res("replace");
+      $("dlg").oncancel = () => res("");
+    });
+    if (!ans) return null;
+    r = await send(ans === "both" ? {"X-Rename": "1"} : {"X-Overwrite": "1"});
+  }
+  if (!r.ok) { toast(r.data.error || "Could not save " + file.name + ".", true); return null; }
+  return r.data;
+}
+async function mdDropped(files) {
+  const saved = [];
+  let info = null;
+  for (const f of files) { const d = await saveInstrFile(f, false); if (d) { saved.push(d); info = d; } }
+  if (!saved.length) { closeDialog(); return; }
+  const one = saved.length === 1 ? saved[0] : null;
+  dialog(`<div class="pwlead"><i class="on">✓</i><div><h1>Added to your instructions</h1><p>You dropped ${one ? "an instructions file" : "instructions files"}, so ${one ? "it was" : "they were"} saved in Site Publisher's <b>instructions</b> folder instead of being treated as ${one ? "a page" : "pages"}.</p></div></div>
+    <div class="facts">${saved.map(d => `<b>${esc(d.saved)}</b><span>${kbmb(d.bytes)} · saved</span>`).join("")}</div>
+    ${one ? `<p class="mono" style="margin:6px 0 0;color:var(--muted)">${esc(one.path)}</p>` : ""}
+    <p class="pwnote">A different file with the same name is never replaced without asking.</p>
+    <div class="acts"><button class="btn" id="mdd-close">Close</button>${one ? `<button class="btn" id="mdd-edit">Edit it</button><button class="btn primary" id="mdd-use">Use it for this website</button>` : ""}</div>`);
+  $("mdd-close").onclick = closeDialog;
+  if (one) {
+    $("mdd-edit").onclick = () => { $("dlg").classList.add("wide"); mdEditor({files: info.files, chosen: info.chosen, folder: info.instrFolder, original: one.saved}, () => { $("dlg").classList.remove("wide"); closeDialog(); }); };
+    $("mdd-use").onclick = async () => { if (await post("/api/instr/use", {name: one.saved}) !== null) { closeDialog(); toast(`${one.saved} is now used for this website.`); } };
+  }
+}
+
+const cardAsk = (t, c, sug) => `Here is an index card from my lecture-notes site, for the page "${t.label}".
+
+Number: ${c.num}
+Title: ${c.title}
+Description: ${c.text}
+Labels: ${c.meta.join(" | ")}
+${sug && sug.topics ? `\nFor context, the page's sections are: ${sug.topics}\n` : ""}${sug && sug.summary ? `The page's own summary: ${sug.summary}\n` : ""}
+Rewrite the card as I ask below. Reply with only the four lines (Number, Title, Description, Labels), in the same format, with labels separated by " | ".
+
+What I want changed: `;
+function parseCard(text) {
+  const out = {}, names = {number: "num", title: "title", description: "text", labels: "meta"};
+  text.split(/\r?\n/).forEach(line => {
+    const m = line.match(/^[\s>*#-]*\**\s*(Number|Title|Description|Labels)\s*\**\s*:\s*\**\s*(.*?)\s*$/i);
+    if (m) out[names[m[1].toLowerCase()]] = m[2].replace(/\*\*$/, "").replace(/^`|`$/g, "");
+  });
+  return out;
+}
+
+function move(from, to, drop) {
+  const files = S.site.tabs.map(t => t.file);
+  if (to < 0 || to >= files.length || from === to) return;
+  const [f] = files.splice(from, 1); files.splice(to, 0, f);
+  act("/api/reorder", {files});
+}
+
+// ---- card editor -----------------------------------------------------------
+let edTimer, edSug = null;
+async function openEditor(file) {
+  editing = file; edSug = null; pvMode = "index"; focusNext = true;
+  const t0 = S.site.tabs.find(x => x.file === file);
+  edOrig = t0 ? {label: t0.label, kept: t0.kept, card: t0.card ? JSON.parse(JSON.stringify(t0.card)) : null} : null;
+  render();
+  try { const r = await fetch("/api/suggest?file=" + encodeURIComponent(file)); edSug = await r.json(); updateEditorChrome(); } catch (e) {}
+}
+function renderEditor() {
+  const site = S.site, t = site.tabs.find(x => x.file === editing), c = t.card || {num: "", title: "", text: "", meta: []};
+  let h = `<button class="btn small back" id="ed-back">← Back to pages</button><div class="panel ed">
+    <h1>${t.isIndex ? "Index tab" : "Card for this page"}</h1><p class="sub">${esc(t.file.split("/").pop())} <span class="saved" id="ed-saved" hidden>Saved</span></p>`;
+  if (!t.isIndex && site.hasIndex) h += `
+    <label class="field"><span>Number</span><input type="text" id="ed-num" value="${esc(c.num)}" placeholder="Lecture 9"></label>
+    <label class="field"><span>Title</span><input type="text" id="ed-title" value="${esc(c.title)}"></label>
+    <label class="field"><span>Description</span><textarea id="ed-text" rows="5">${esc(c.text)}</textarea>
+      <span class="inline"><button type="button" class="btn small" id="ed-topics" disabled>Use the page's topics</button><button type="button" class="btn small" id="ed-summary" disabled>Use the page's summary</button></span></label>
+    <label class="field"><span>Small labels (one per line)</span><textarea id="ed-meta" rows="4">${esc(c.meta.join("\n"))}</textarea></label>`;
+  const hasCard = !t.isIndex && site.hasIndex, i = site.tabs.indexOf(t);
+  if (hasCard) h += `<div class="tools"><button class="btn small" id="ed-reset">Rebuild from the page</button><button class="btn small" id="ed-ask">Ask Claude to rewrite it</button><button class="btn small" id="ed-paste">Paste Claude's answer</button></div>`;
+  h += `<label class="field"><span>Tab name</span><input type="text" id="ed-tab" value="${esc(t.label)}"><span class="hint">Short works best: it is the button in the tab bar.</span></label>
+    <div class="sec">This page</div>
+    <div class="tools"><button class="btn small" id="ed-code">Edit the code</button><button class="btn small" id="ed-claude">Edit with Claude</button><button class="btn small" id="ed-repl">Replace with a file</button>
+      <button class="btn small" id="ed-up" ${i === 0 ? "disabled" : ""}>Move earlier</button><button class="btn small" id="ed-down" ${i === site.tabs.length - 1 ? "disabled" : ""}>Move later</button></div>
+    <div class="inline" style="margin-top:16px"><button class="btn" id="ed-cancel" title="Put the card and tab name back as they were when you opened this">Cancel changes</button><span class="grow"></span><button class="btn primary" id="ed-done">Done</button></div></div>`;
+  $("left").innerHTML = h; $("left").scrollTop = 0;
+  $("ed-back").onclick = $("ed-done").onclick = async () => { await flushEditor(); editing = null; render(); };
+  ["ed-num", "ed-title", "ed-text", "ed-meta"].forEach(id => { if ($(id)) $(id).oninput = () => { clearTimeout(edTimer); edTimer = setTimeout(saveCard, 550); }; });
+  $("ed-tab").onchange = e => act("/api/tab", {file: editing, label: e.target.value});
+  $("ed-code").onclick = async () => { await flushEditor(); const f = editing; editing = null; openCode(f); };
+  $("ed-claude").onclick = () => askClaudePage(editing);
+  $("ed-repl").onclick = () => replacePage(editing);
+  $("ed-up").onclick = async () => { await flushEditor(); move(i, i - 1); };
+  $("ed-down").onclick = async () => { await flushEditor(); move(i, i + 1); };
+  $("ed-cancel").onclick = async () => {
+    clearTimeout(edTimer); edTimer = null;
+    const f = editing, o = edOrig; editing = null;
+    if (o) {
+      try {
+        const now = S.site.tabs.find(x => x.file === f) || {};
+        if (o.card && JSON.stringify(o.card) !== JSON.stringify(now.card)) await api("/api/card", {file: f, fields: o.card, keep: !!o.kept});
+        if (o.label !== (S.site.tabs.find(x => x.file === f) || {}).label) await api("/api/tab", {file: f, label: o.label});
+      } catch (e) {}
+    }
+    pvRev++; render();
+  };
+  if ($("ed-ask")) $("ed-ask").onclick = async () => {
+    await flushEditor();
+    const cur = S.site.tabs.find(x => x.file === editing), q = cardAsk(cur, cur.card || {num: "", title: "", text: "", meta: []}, edSug);
+    try { await navigator.clipboard.writeText(q); } catch (e) {}
+    if (await openClaude({kind: "chat", q})) toast("Claude is opening with the card filled in. Say what you want, then copy its answer and press Paste Claude's answer.");
+  };
+  if ($("ed-paste")) $("ed-paste").onclick = async () => {
+    let clip = ""; try { clip = await navigator.clipboard.readText(); } catch (e) {}
+    const got = Object.keys(parseCard(clip)).length >= 2 ? clip : "";
+    dialog(`<h1>Paste Claude's answer</h1><p>Paste the four lines Claude wrote (Number, Title, Description, Labels). The card on the right updates so you can see it. Cancel changes puts the old card back.</p>
+      <label class="field"><textarea id="pc-text" rows="7" placeholder="Number: Lecture 7&#10;Title: …&#10;Description: …&#10;Labels: … | …">${esc(got)}</textarea></label>
+      <div class="acts"><button class="btn" id="pc-no">Cancel</button><button class="btn primary" id="pc-yes">Use it</button></div>`);
+    $("pc-no").onclick = closeDialog;
+    $("pc-yes").onclick = () => {
+      const c = parseCard($("pc-text").value);
+      if (!Object.keys(c).length) { toast("I could not find Number, Title, Description or Labels lines in that.", true); return; }
+      closeDialog();
+      if (c.num !== undefined) $("ed-num").value = c.num;
+      if (c.title) $("ed-title").value = c.title;
+      if (c.text !== undefined) $("ed-text").value = c.text;
+      if (c.meta !== undefined) $("ed-meta").value = c.meta.split(/\s*\|\s*/).filter(Boolean).join("\n");
+      focusNext = true; saveCard();
+    };
+    $("pc-text").focus();
+  };
+  if ($("ed-reset")) $("ed-reset").onclick = async () => { clearTimeout(edTimer); focusNext = true; await api("/api/rebuild", {file: editing}).catch(() => {}); pvRev++; const f = editing; editing = null; editing = f; renderEditor(); renderBar(); renderPreview(); updateEditorChrome(); };
+  updateEditorChrome();
+}
+function updateEditorChrome() {
+  if (!editing || !$("ed-topics")) return;
+  const s = edSug || {};
+  $("ed-topics").disabled = !s.topics; $("ed-summary").disabled = !s.summary;
+  $("ed-topics").onclick = () => { $("ed-text").value = s.topics; saveCard(); };
+  $("ed-summary").onclick = () => { $("ed-text").value = s.summary; saveCard(); };
+}
+async function saveCard() {
+  if (!editing || !$("ed-title")) return;
+  clearTimeout(edTimer); edTimer = null;
+  const fields = {num: $("ed-num").value, title: $("ed-title").value, text: $("ed-text").value, meta: $("ed-meta").value.split("\n").map(x => x.trim()).filter(Boolean)};
+  if (!fields.title.trim()) return;
+  try { await api("/api/card", {file: editing, fields}); pvRev++; renderBar(); renderPreview(); const s = $("ed-saved"); if (s) { s.hidden = false; setTimeout(() => { if ($("ed-saved")) $("ed-saved").hidden = true; }, 1500); } } catch (e) {}
+}
+async function flushEditor() { if (edTimer) await saveCard(); }
+addEventListener("message", e => { if (e.data && e.data.sp === "card" && S && S.site && !coding && !elem && !S.site.review) { const dir = S.site.indexFile.split("/").slice(0, -1).join("/"); const f = (dir ? dir + "/" : "") + e.data.name; if (S.site.tabs.find(t => t.file === f)) flushEditor().then(() => openEditor(f)); } });
+
+// ---- code editor -----------------------------------------------------------
+let coding = null, cm = null, codeDirty = false, codeRev = "", codeFold = "all", codeInfo = null, codeSaving = false;
+const FOLD = /\[\[(image|math|drawing) \d+(?: \u00b7 [^\]\n]*)?\]\]/;
+const getCode = () => cm ? cm.getValue() : ($("plaincode") ? $("plaincode").value : "");
+async function openCode(file) {
+  if (coding && coding !== file && !(await leaveCode())) return;
+  if (editing) { await flushEditor(); editing = null; }
+  coding = file; cm = null; codeDirty = false; codeInfo = null; pvMode = file;
+  $("left").innerHTML = ""; render();
+  await loadCode();
+}
+async function loadCode() {
+  let d;
+  try { const r = await fetch(`/api/source?file=${encodeURIComponent(coding)}&fold=${codeFold}`); d = await r.json(); if (!r.ok) throw new Error(d.error); }
+  catch (e) { toast(e.message || "Could not open the code.", true); coding = null; render(); return; }
+  codeInfo = d; codeRev = d.rev; codeDirty = false;
+  const host = $("codehost"); host.innerHTML = "";
+  if (window.CodeMirror) {
+    cm = CodeMirror(host, {value: d.text, mode: "htmlmixed", lineNumbers: true, lineWrapping: $("c-wrap").checked, styleActiveLine: true,
+      matchTags: {bothTags: true}, autoCloseTags: true, matchBrackets: true, indentUnit: 2, tabSize: 2, viewportMargin: 30,
+      extraKeys: {"Ctrl-S": saveCode, "Cmd-S": saveCode, "Ctrl-H": "replace", "Cmd-Alt-F": "replace", "Ctrl-G": "jumpToLine",
+        Tab: c => c.somethingSelected() ? c.indentSelection("add") : c.replaceSelection("  ", "end")}});
+    cm.addOverlay({token(st) { if (st.match(FOLD)) return "fold"; st.next(); while (!st.eol() && !st.match("[[", false)) st.next(); return null; }});
+    cm.on("change", () => { if (!codeDirty) { codeDirty = true; updateCodeBar(); } });
+    setTimeout(() => { cm.refresh(); cm.focus(); }, 30);
+  } else {
+    host.innerHTML = `<textarea class="plain" id="plaincode" spellcheck="false" aria-label="Page code"></textarea>`;
+    $("plaincode").value = d.text;
+    $("plaincode").oninput = () => { if (!codeDirty) { codeDirty = true; updateCodeBar(); } };
+    $("plaincode").onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveCode(); } };
+  }
+  updateCodeBar();
+}
+function renderCode() {
+  const name = coding.split("/").pop();
+  $("left").innerHTML = `
+    <div class="cbar"><button class="btn small" id="c-back">← Back</button><span class="cname" title="${esc(name)}">${esc(name)}</span><span class="cstate" id="c-state">Saved</span>
+      <span class="grow"></span><button class="btn small" id="c-revert" title="Throw away your edits to this page and go back to what is live">Put back published version</button><button class="btn primary" id="c-save" title="Ctrl+S">Save</button></div>
+    <div class="cbar two"><select id="c-goto" aria-label="Go to a section"><option value="">Go to section…</option></select>
+      <button class="btn small" id="c-find" title="Ctrl+F">Find</button><button class="btn small" id="c-replace" title="Ctrl+H">Replace</button>
+      <label><input type="checkbox" id="c-wrap" checked> Wrap lines</label>
+      <label title="Shows the full code of drawings and typeset math. It is long."><input type="checkbox" id="c-full"${codeFold === "images" ? " checked" : ""}> Show math and drawing code</label></div>
+    <div class="chint" id="c-hint"></div><div id="codehost"></div>`;
+  $("c-back").onclick = async () => { if (await leaveCode()) { coding = null; cm = null; pvMode = S.site.hasIndex ? "index" : "site"; $("left").innerHTML = ""; render(); } };
+  $("c-save").onclick = saveCode;
+  $("c-find").onclick = () => { if (cm) cm.execCommand("findPersistent"); else toast("Press Ctrl+F to search."); };
+  $("c-replace").onclick = () => { if (cm) cm.execCommand("replace"); };
+  $("c-wrap").onchange = e => { if (cm) cm.setOption("lineWrapping", e.target.checked); };
+  $("c-full").onchange = async e => {
+    if (codeDirty && !(await saveCode())) { e.target.checked = !e.target.checked; return; }
+    codeFold = e.target.checked ? "images" : "all"; await loadCode();
+  };
+  $("c-revert").onclick = async () => {
+    if (!(await confirmBox("Put back the published version?", "Every change to this page since the last publish is thrown away, including changes you already saved here.", "Put it back", true))) return;
+    if (await act("/api/revert", {file: coding})) { codeDirty = false; await loadCode(); }
+  };
+  const go = $("c-goto");
+  const fill = () => {
+    const text = getCode(), re = /<h([12])\b([^>]*)>([\s\S]*?)<\/h\1>/gi; let m, h = `<option value="">Go to section…</option>`;
+    while ((m = re.exec(text))) {
+      const label = m[3].replace(/<[^>]*>/g, " ").replace(/\[\[(?:math|drawing|image) \d+(?: \u00b7 ([^\]]*))?\]\]/g, "$1").replace(/&amp;/g, "&").replace(/&[a-z]+;/g, " ").replace(/\s+/g, " ").trim();
+      let id = (m[2].match(/\bid\s*=\s*"([^"]+)"/) || [])[1];
+      if (!id) { const before = text.slice(Math.max(0, m.index - 400), m.index).match(/<section\b[^>]*\bid\s*=\s*"([^"]+)"[^>]*>\s*$/); if (before) id = before[1]; }
+      if (label) h += `<option value="${m.index}" data-id="${esc(id || "")}">${m[1] === "1" ? "" : "\u2003"}${esc(label.slice(0, 70))}</option>`;
+    }
+    go.innerHTML = h;
+  };
+  go.onmousedown = go.onfocus = fill;
+  go.onchange = () => {
+    const opt = go.selectedOptions[0]; if (!opt || !opt.value) return;
+    if (cm) { const pos = cm.posFromIndex(+opt.value); cm.setCursor(pos); cm.scrollTo(null, cm.charCoords(pos, "local").top - 8); cm.focus(); }
+    else { const t = $("plaincode"); t.focus(); t.setSelectionRange(+opt.value, +opt.value); }
+    if (opt.dataset.id && !codeDirty) { const f = $("frame"); f.src = f.src.split("#")[0] + "#" + encodeURIComponent(opt.dataset.id); lastPv = f.src; }
+    go.value = "";
+  };
+}
+function updateCodeBar() {
+  if (!$("c-state")) return;
+  $("c-state").textContent = codeSaving ? "Saving…" : codeDirty ? "Not saved" : "Saved"; $("c-state").classList.toggle("dirty", codeDirty);
+  $("c-save").disabled = !codeDirty || codeSaving;
+  const d = codeInfo; if (!d) { $("c-hint").textContent = "Opening the code…"; return; }
+  $("c-revert").hidden = !d.canRevert;
+  $("c-full").disabled = d.fold === "none"; $("c-full").parentElement.hidden = !d.svgs && codeFold === "all";
+  const kb = Math.round(d.bytes / 1024), parts = [d.images && `${d.images} photo${d.images === 1 ? "" : "s"}`, d.svgs && `${d.svgs} formulas and drawings`].filter(Boolean).join(" and ");
+  $("c-hint").innerHTML = d.fold === "none" || !parts ? `This is the whole page (${kb} KB). Save to see it on the right.`
+    : `${esc(parts)} are folded into grey markers like <b>[[math 4 · x_i]]</b> so the ${kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : kb + " KB"} page is readable. Move, copy or delete a marker; what it stands for is kept exactly. Save to see the page on the right.`;
+}
+async function saveCode() {
+  if (!coding || codeSaving) return false;
+  if (!codeDirty) return true;
+  codeSaving = true; updateCodeBar();
+  let ok = false;
+  try {
+    const d = await api("/api/source", {file: coding, text: getCode(), rev: codeRev, fold: codeInfo.fold});
+    codeRev = d.reply.rev; codeDirty = false; ok = true; pvRev++;
+    if (d.reply.warnings.length) toast(d.reply.warnings.join(" "));
+  } catch (e) {}
+  codeSaving = false; render();
+  return ok;
+}
+// true when it is fine to leave the code editor
+function leaveCode() {
+  if (!coding || !codeDirty) return Promise.resolve(true);
+  return new Promise(res => {
+    dialog(`<h1>Save your changes to this page?</h1><p>You edited the code and have not saved it.</p><div class="acts"><button class="btn" id="l-stay">Keep editing</button><button class="btn danger" id="l-drop">Don't save</button><button class="btn primary" id="l-save">Save</button></div>`);
+    $("l-stay").onclick = () => { closeDialog(); res(false); };
+    $("l-drop").onclick = () => { closeDialog(); codeDirty = false; res(true); };
+    $("l-save").onclick = async () => { closeDialog(); res(await saveCode()); };
+    $("dlg").oncancel = () => res(false);
+  });
+}
+addEventListener("beforeunload", e => { if ((coding && codeDirty) || (elem && elem.dirty)) { e.preventDefault(); e.returnValue = ""; } });
+
+// ---- inspect: pick a part of the page and edit its HTML ---------------------
+let ecm = null, elemFold = "all", elemSaving = false;
+const pvFile = () => !S || !S.site ? null : pvMode === "index" ? S.site.indexFile : pvMode === "site" ? null : pvMode;
+const getElem = () => ecm ? ecm.getValue() : ($("plainelem") ? $("plainelem").value : "");
+const toFrame = msg => { try { $("frame").contentWindow.postMessage(msg, "*"); } catch (e) {} };
+const selectInFrame = el => toFrame(el && el.at ? {sp: "select", at: el.at} : {sp: "unselect"});
+const elemUrl = (file, at, extra = "") => `/api/element?file=${encodeURIComponent(file)}&at=${encodeURIComponent(at)}&fold=${elemFold}${extra}`;
+
+function setInspect(on) {
+  if (on && S && S.site && S.site.review) return;
+  inspecting = on; renderPreview();
+  if (on && !coding && !elem) toast("Hover over the page to see its parts. Click one to edit its HTML. Esc stops.");
+}
+$("pv-inspect").onclick = () => setInspect(!inspecting);
+addEventListener("keydown", e => {
+  if (e.key !== "Escape" || !inspecting || $("dlg").open) return;
+  const a = document.activeElement; if (a && a.closest && a.closest(".CodeMirror-dialog")) return;
+  setInspect(false);
+});
+addEventListener("message", async e => {
+  const d = e.data || {};
+  if (!d.sp || !String(d.sp).startsWith("inspect") || e.source !== $("frame").contentWindow) return;
+  if (!S || !S.site || S.site.review) return;
+  if (d.sp === "inspect-esc") { setInspect(false); return; }
+  if (d.sp === "inspect-ready") { if (elem && pvFile() === elem.file) selectInFrame(elem); return; }
+  if (d.sp !== "inspect" || !inspecting || !d.at) return;
+  const file = pvFile(); if (!file) return;
+  if (coding === file) { jumpToCode(d.at); return; }
+  if (coding) { if (!(await leaveCode())) return; coding = null; cm = null; codeDirty = false; $("left").innerHTML = ""; }
+  openElem(file, d.at);
+});
+
+async function openElem(file, at) {
+  if (elem && elem.dirty && !(elem.file === file && elem.at === at) && !(await leaveElem())) { selectInFrame(elem); return; }
+  if (editing) { await flushEditor(); editing = null; }
+  let d;
+  try { const r = await fetch(elemUrl(file, at)); d = await r.json(); if (!r.ok) throw new Error(d.error); }
+  catch (err) { toast(err.message || "Could not open that part of the page.", true); if (/changed/.test(err.message || "")) { pvRev++; renderPreview(); } return; }
+  const same = elem && elem.file === file && $("elemhost");
+  elem = Object.assign(d, {dirty: false});
+  if (pvFile() === file) selectInFrame(elem);
+  if (same) loadElem(); else { ecm = null; $("left").innerHTML = ""; render(); }
+}
+function renderElem() {
+  $("left").innerHTML = `
+    <div class="cbar"><button class="btn small" id="e-back">← Back</button><span class="ename" id="e-name"></span><span class="cstate" id="e-state">Saved</span>
+      <span class="grow"></span><button class="btn small" id="e-code" title="Open the whole page's code with this part selected">Show in page code</button><button class="btn small danger" id="e-del" title="Take this part out of the page">Delete</button><button class="btn primary" id="e-save" title="Ctrl+S">Save</button></div>
+    <div class="cbar two"><div class="crumbs" id="e-crumbs" aria-label="Where this part sits in the page"></div><span class="grow"></span>
+      <label title="Shows the full code of drawings and typeset math. It is long."><input type="checkbox" id="e-full"> Show math and drawing code</label></div>
+    <div class="chint" id="e-hint"></div><div id="elemhost"></div>`;
+  $("e-back").onclick = closeElem;
+  $("e-save").onclick = saveElem;
+  $("e-code").onclick = async () => {
+    if (!(await leaveElem())) return;
+    const {file, at} = elem; elem = null; ecm = null; $("left").innerHTML = "";
+    await openCode(file); if (at && coding === file) jumpToCode(at);
+  };
+  $("e-del").onclick = async () => {
+    if (!(await confirmBox("Delete this part of the page?", `<${elem.tag}> and everything inside it is taken out of the page. Nothing changes online until you publish, and Put back published version in the page's code undoes it.`, "Delete", true))) return;
+    if (ecm) ecm.setValue(""); else $("plainelem").value = "";
+    elem.dirty = true; await saveElem();
+  };
+  $("e-full").onchange = async e => {
+    if (elem.dirty && !(await saveElem())) { e.target.checked = !e.target.checked; return; }
+    elemFold = e.target.checked ? "images" : "all"; if (elem) openElem(elem.file, elem.at);
+  };
+  loadElem();
+}
+function loadElem() {
+  const host = $("elemhost"); host.innerHTML = ""; ecm = null;
+  if (window.CodeMirror) {
+    ecm = CodeMirror(host, {value: elem.text, mode: "htmlmixed", lineNumbers: true, lineWrapping: true, styleActiveLine: true,
+      matchTags: {bothTags: true}, autoCloseTags: true, matchBrackets: true, indentUnit: 2, tabSize: 2, viewportMargin: 30,
+      extraKeys: {"Ctrl-S": saveElem, "Cmd-S": saveElem, "Ctrl-H": "replace", "Cmd-Alt-F": "replace",
+        Tab: c => c.somethingSelected() ? c.indentSelection("add") : c.replaceSelection("  ", "end")}});
+    ecm.addOverlay({token(st) { if (st.match(FOLD)) return "fold"; st.next(); while (!st.eol() && !st.match("[[", false)) st.next(); return null; }});
+    ecm.on("change", () => { if (elem && !elem.dirty) { elem.dirty = true; updateElemBar(); } });
+    setTimeout(() => { if (ecm) { ecm.refresh(); ecm.focus(); } }, 30);
+  } else {
+    host.innerHTML = `<textarea class="plain" id="plainelem" spellcheck="false" aria-label="This part's HTML"></textarea>`;
+    $("plainelem").value = elem.text;
+    $("plainelem").oninput = () => { if (!elem.dirty) { elem.dirty = true; updateElemBar(); } };
+    $("plainelem").onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveElem(); } };
+  }
+  renderCrumbs(); updateElemBar();
+}
+function renderCrumbs() {
+  if (!$("e-crumbs") || !elem) return;
+  $("e-name").textContent = "<" + elem.label + ">"; $("e-name").title = elem.label;
+  $("e-crumbs").innerHTML = elem.crumbs.map((c, i) => (i ? "<i>›</i>" : "") +
+    `<button data-at="${esc(c.at)}" title="${esc(c.label)}"${c.at === elem.at ? ' aria-current="true"' : ""}>${esc(c.label)}</button>`).join("");
+  $("e-crumbs").querySelectorAll("button").forEach(b => {
+    b.onclick = () => { if (b.dataset.at !== elem.at) openElem(elem.file, b.dataset.at); };
+    b.onmouseenter = () => toFrame({sp: "select", at: b.dataset.at});
+    b.onmouseleave = () => selectInFrame(elem);
+  });
+}
+function updateElemBar() {
+  if (!$("e-state") || !elem) return;
+  $("e-state").textContent = elemSaving ? "Saving…" : elem.dirty ? "Not saved" : "Saved"; $("e-state").classList.toggle("dirty", elem.dirty);
+  $("e-save").disabled = !elem.dirty || elemSaving;
+  const full = $("e-full"); full.checked = elemFold === "images"; full.disabled = elem.fold === "none";
+  full.parentElement.hidden = !elem.svgs && elemFold === "all";
+  const size = elem.bytes >= 1048576 ? (elem.bytes / 1048576).toFixed(1) + " MB" : elem.bytes >= 1024 ? Math.round(elem.bytes / 1024) + " KB" : elem.bytes + " characters";
+  const parts = [elem.images && `${elem.images} photo${elem.images === 1 ? "" : "s"}`, elem.svgs && `${elem.svgs} formula${elem.svgs === 1 ? "" : "s"} or drawing${elem.svgs === 1 ? "" : "s"}`].filter(Boolean).join(" and ");
+  $("e-hint").innerHTML = `This part of the page (${esc(size)}). ${parts ? `${esc(parts)} ${elem.images + elem.svgs === 1 ? "is" : "are"} folded into grey markers like <b>[[math 4 · x_i]]</b>; move or delete them, they are kept exactly. ` : ""}`
+    + `Click another part of the page, or a name above, to switch. Save (Ctrl+S) puts it into the page; nothing is live until you publish.`;
+}
+async function saveElem() {
+  if (!elem || elemSaving) return false;
+  if (!elem.dirty) return true;
+  elemSaving = true; updateElemBar();
+  let ok = false;
+  try {
+    const d = await api("/api/element", {file: elem.file, start: elem.start, end: elem.end, rev: elem.rev, text: getElem(), fold: elem.fold});
+    const r = d.reply; ok = true; pvRev++; elem.rev = r.rev; elem.dirty = false;
+    if (r.warnings.length) toast(r.warnings.join(" "));
+    if (r.at) {
+      const typed = getElem(), cur = ecm && ecm.getCursor(), top = ecm ? ecm.getScrollInfo().top : 0;
+      try {
+        const res = await fetch(elemUrl(elem.file, r.at)); const n = await res.json(); if (!res.ok) throw new Error(n.error);
+        elem = Object.assign(n, {dirty: false});
+        if (n.text !== typed) {
+          if (ecm) { ecm.setValue(n.text); if (cur) ecm.setCursor(cur); ecm.scrollTo(null, top); } else if ($("plainelem")) $("plainelem").value = n.text;
+          elem.dirty = false;
+        }
+      } catch (err) {}
+    } else {
+      toast(getElem().trim() ? "Saved. The code is no longer a single element, so it was closed. Click the page to pick another part." : "Deleted.");
+      elem = null; ecm = null; $("left").innerHTML = "";
+    }
+  } catch (e) {}
+  elemSaving = false; render(); renderCrumbs();
+  return ok;
+}
+function leaveElem() {
+  if (!elem || !elem.dirty) return Promise.resolve(true);
+  return new Promise(res => {
+    dialog(`<h1>Save your change to this part?</h1><p>You edited its HTML and have not saved it.</p><div class="acts"><button class="btn" id="l-stay">Keep editing</button><button class="btn danger" id="l-drop">Don't save</button><button class="btn primary" id="l-save">Save</button></div>`);
+    $("l-stay").onclick = () => { closeDialog(); res(false); };
+    $("l-drop").onclick = () => { closeDialog(); elem.dirty = false; res(true); };
+    $("l-save").onclick = async () => { closeDialog(); res(await saveElem()); };
+    $("dlg").oncancel = () => res(false);
+  });
+}
+async function closeElem() {
+  if (!(await leaveElem())) return;
+  elem = null; ecm = null; $("left").innerHTML = ""; selectInFrame(null); render();
+}
+async function jumpToCode(at) {
+  if (!coding || !codeInfo) return;
+  if (codeDirty) { toast("Save the code first (Ctrl+S), then click that part of the page again.", true); return; }
+  try {
+    const r = await fetch(`/api/element?file=${encodeURIComponent(coding)}&at=${encodeURIComponent(at)}&fold=none&code=${codeInfo.fold}`);
+    const d = await r.json(); if (!r.ok) throw new Error(d.error);
+    if (d.rev !== codeRev) { toast("The page changed since its code was opened. Press Back and open the code again.", true); return; }
+    if (cm) { const a = cm.posFromIndex(d.codeStart), b = cm.posFromIndex(d.codeEnd); cm.setSelection(a, b); cm.scrollTo(null, Math.max(0, cm.charCoords(a, "local").top - 40)); cm.focus(); }
+    else { const t = $("plaincode"); t.focus(); t.setSelectionRange(d.codeStart, d.codeEnd); }
+    toFrame({sp: "select", at});
+  } catch (e) { toast(e.message || "Could not find that part in the code.", true); }
+}
+
+// ---- adding files ----------------------------------------------------------
+function setDropBusy(text) { const b = $("dropbusy"); if (b) { b.hidden = !text; b.textContent = text; } }
+async function upload(items, target) {
+  if (!S || !S.site) { toast("Choose a website first.", true); return; }
+  if (S.site.review) { toast("Keep or cancel the change you are looking at first.", true); return; }
+  if (coding) { if (!(await leaveCode())) return; coding = null; cm = null; $("left").innerHTML = ""; render(); }
+  if (elem) { if (!(await leaveElem())) return; elem = null; ecm = null; $("left").innerHTML = ""; render(); }
+  if (editing) { await flushEditor(); editing = null; renderLeft(); }
+  const batch = "b" + Date.now();
+  try {
+    let i = 0;
+    for (const it of items) {
+      setDropBusy(`Reading ${++i} of ${items.length}: ${it.path}`);
+      const r = await fetch("/api/upload", {method: "POST", headers: {"X-SP": "1", "X-Batch": batch, "X-Name": encodeURIComponent(it.path)}, body: it.file});
+      if (!r.ok) throw new Error("upload");
+    }
+    setDropBusy("Building the preview…"); if (target) toast("Building the preview…");
+    await api("/api/import", {batch, target: target || ""});
+    afterImport();
+  } catch (e) { if (e.message === "upload") toast("Could not read one of the files.", true); }
+  setDropBusy(""); render();
+}
+function walk(entry, path, out) {
+  return new Promise(res => {
+    if (entry.isFile) entry.file(f => { out.push({file: f, path: path + f.name}); res(); }, () => res());
+    else if (entry.isDirectory) {
+      const rd = entry.createReader(), all = [];
+      const more = () => rd.readEntries(async list => { if (!list.length) { for (const e of all) await walk(e, path + entry.name + "/", out); res(); } else { all.push(...list); more(); } }, () => res());
+      more();
+    } else res();
+  });
+}
+let dragDepth = 0;
+const isFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+addEventListener("dragenter", e => { if (isFiles(e)) { dragDepth++; document.body.classList.add("dragging"); } });
+addEventListener("dragleave", e => { if (isFiles(e)) { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove("dragging"); } });
+addEventListener("dragover", e => { if (isFiles(e)) e.preventDefault(); });
+addEventListener("drop", async e => {
+  if (!isFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+  const out = [], entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (entries.length) {
+    // a single dropped folder is just a container: its own name is not part of the paths
+    const solo = entries.length === 1 && entries[0].isDirectory;
+    for (const en of entries) await walk(en, "", out);
+    if (solo) out.forEach(o => o.path = o.path.split("/").slice(1).join("/"));
+  } else [...e.dataTransfer.files].forEach(f => out.push({file: f, path: f.name}));
+  const keep = out.filter(o => !/(^|\/)(\.|__MACOSX)/.test(o.path) && !/(^|\/)(READ ?ME\.txt|Thumbs\.db|desktop\.ini)$/i.test(o.path));
+  // instructions files (.md) dropped on their own go to the instructions folder, not onto the site
+  const md = keep.filter(o => /\.md$/i.test(o.path) && !/(^|\/)README\.md$/i.test(o.path));
+  const rest = keep.filter(o => !md.includes(o));
+  if (md.length && S && S.site) {
+    if (rest.some(o => /\.(html?|zip)$/i.test(o.path))) { for (const m of md) { const d = await saveInstrFile(m.file, false); if (d) toast(`Saved ${d.saved} to your instructions.`); } closeDialog(); }
+    else { await mdDropped(md.map(o => o.file)); return; }
+  }
+  if (rest.length) upload(rest);
+});
+
+// ---- publish ---------------------------------------------------------------
+async function publish() {
+  await flushEditor();
+  if (coding && codeDirty && !(await saveCode())) return;
+  try { await api("/api/publish", {}); } catch (e) { return; }
+  render();
+  for (;;) {
+    showJob();
+    if (S.job.done) break;
+    await new Promise(r => setTimeout(r, 600));
+    try { const r = await fetch("/api/job"); S.job = await r.json(); } catch (e) {}
+  }
+  const job = S.job;
+  await refresh(); S.job = job; pvRev++; render();
+}
+const JOBTITLE = {publish: ["Publishing…", "Published", "Not published"], lockon: ["Turning the password on…", "Password is on", "The password was not turned on"],
+  lockchange: ["Changing the password…", "Password changed", "The password was not changed"],
+  lockdetails: ["Updating the password screen…", "Link updated", "The link was not changed"],
+  imagesoff: ["Turning the images off…", "Images are off", "The images are still on"],
+  imageson: ["Turning the images back on…", "Images are back on", "The images are still off"], lockoff: ["Turning the password off…", "Password is off", "The password is still on"]};
+let jobPw = "";
+function showJob() {
+  const j = S.job, tt = JOBTITLE[j.kind] || JOBTITLE.publish;
+  if (j.kind && j.kind !== "publish") return showLockJob(j, tt);
+  let h = `<h1>${j.done ? (j.error ? tt[2] : tt[1]) : tt[0]}</h1><ul class="steps">` +
+    j.steps.map(s => `<li class="${s.done || j.done ? "done" : ""}">${esc(s.text)}</li>`).join("") + `</ul>`;
+  if (j.done && j.error) h += `<div class="errbox">${esc(j.error)}</div>`;
+  if (j.done && !j.error) h += `<div class="live">Your site: <a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.url)}</a></div><p style="margin:10px 0 0">If the site still shows the old version, press Ctrl+F5 on it to refresh.</p>`;
+  if (j.done) h += `<div class="acts">${j.error ? "" : `<button class="btn" id="j-copy">Copy link</button><a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener">Open the site ↗</a>`}<button class="btn primary" id="j-close">Close</button></div>`;
+  dialog(h);
+  $("dlg").oncancel = e => { if (!j.done) e.preventDefault(); };
+  if ($("j-close")) $("j-close").onclick = closeDialog;
+  if ($("j-copy")) $("j-copy").onclick = () => navigator.clipboard.writeText(j.url).then(() => toast("Link copied."));
+}
+
+// ---- password ----------------------------------------------------------------
+async function runJob(path, body) {
+  try { await api(path, body); } catch (e) { return false; }
+  for (;;) {
+    showJob();
+    if (S.job.done) break;
+    await new Promise(r => setTimeout(r, 600));
+    try { const r = await fetch("/api/job"); S.job = await r.json(); } catch (e) {}
+  }
+  const job = S.job;
+  await refresh(); S.job = job; pvRev++; render(); showJob();
+  return !job.error;
+}
+function showLockJob(j, tt) {
+  let h = `<h1>${j.done ? (j.error ? tt[2] : tt[1]) : tt[0]}</h1><ul class="steps">` +
+    j.steps.map(s => `<li class="${s.done || j.done ? "done" : ""}">${esc(s.text)}</li>`).join("") + `</ul>`;
+  if (j.done && j.error) h += `<div class="errbox">${esc(j.error)}</div>`;
+  if (j.done && !j.error && jobPw && j.kind !== "lockoff" && j.kind !== "lockdetails") {
+    h += `<div class="field" style="margin:16px 0 0"><span>Give this password to the people who should see the site</span>
+      <div class="pwrow"><input type="text" id="j-pw" readonly value="${esc(jobPw)}" aria-label="Password"><button class="btn" id="j-pwcopy">Copy</button></div></div>
+      <p class="pwnote">Each person types it once. Their browser remembers it until you change the password. You can see it again any time under Password.</p>`;
+  }
+  if (j.done && !j.error && j.kind === "lockoff") h += `<p style="margin:12px 0 0">Anyone with the link can open the site again.</p>`;
+  if (j.done && !j.error && j.kind === "imagesoff") h += `<p style="margin:12px 0 0">${j.removed ? `${j.removed} photo${j.removed === 1 ? " is" : "s are"} off the live site. ` : ""}Your pages here still have them, so you can turn them back on any time.</p>`;
+  if (j.done && !j.error && j.kind === "imageson") h += `<p style="margin:12px 0 0">Visitors see the photos again.</p>`;
+  if (j.done) h += `<div class="acts">${j.error ? "" : `<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener">Open the site ↗</a>`}<button class="btn primary" id="j-close">Close</button></div>`;
+  dialog(h);
+  $("dlg").oncancel = e => { if (!j.done) e.preventDefault(); };
+  if ($("j-close")) $("j-close").onclick = () => { jobPw = ""; closeDialog(); };
+  if ($("j-pwcopy")) $("j-pwcopy").onclick = () => copyText(jobPw, "Password copied.");
+}
+async function copyText(t, msg) {
+  try { await navigator.clipboard.writeText(t); toast(msg); } catch (e) { toast("Could not copy. Select it and press Ctrl+C.", true); }
+}
+async function passwordDialog() {
+  if (!S || !S.site) return;
+  const site = S.site, L = site.lock || {};
+  if (site.review) { toast("Keep or cancel the change you are looking at first.", true); return; }
+  if (S.job.running) { toast("Wait until the current job has finished.", true); return; }
+  if (coding && !(await leaveCode())) return;
+  await flushEditor();
+  if (!site.lock) {
+    dialog(`<div class="pwlead"><i>${ICON.lock}</i><div><h1>Restart Site Publisher first</h1><p>An older Site Publisher is still running in the background, and it does not know about passwords yet. Press Quit (top right), or close the black Site Publisher window, then open Site Publisher again.</p></div></div><div class="acts"><button class="btn primary" id="pw-close">OK</button></div>`);
+    $("pw-close").onclick = closeDialog; return;
+  }
+  if (!L.canLock) {
+    dialog(`<div class="pwlead"><i>${ICON.lock}</i><div><h1>Put a password on this site</h1><p>Publish the website once first. Then you can give it a password here.</p></div></div><div class="acts"><button class="btn primary" id="pw-close">OK</button></div>`);
+    $("pw-close").onclick = closeDialog; return;
+  }
+  const info = await post("/api/lock/show", {}); if (!info) return;
+  const repoLink = site.repoUrl ? `<a href="${esc(site.repoUrl)}/settings" target="_blank" rel="noopener">${esc(site.repoUrl.replace("https://", ""))}</a>` : "GitHub";
+  const pub = !L.on ? `<p class="pwnote">Your files on GitHub are locked too: github.com and “Download ZIP” only give pages that ask for the password. Older versions from before the password are taken off GitHub's branches.</p>`
+    : !L.sealed && L.known ? `<div class="callout"><b>Your original pages on GitHub are not locked yet</b>Anyone who finds ${repoLink} can still download them without the password. Press Publish once and they are locked too.</div>` : "";
+  const pend = site.pending ? `<p class="pwnote">This locks what is published now. Your ${site.pending} unpublished change${site.pending === 1 ? "" : "s"} are locked when you publish them.</p>` : "";
+  const extras = `<p class="pwnote">Pictures kept as separate files next to a page are not locked; everything inside the pages is.</p>`;
+
+  if (!L.on) {
+    dialog(`<div class="pwlead"><i>${ICON.lock}</i><div><h1>Put a password on this site</h1><p>Visitors type it once. Their browser remembers it, so they are not asked again until you change the password.</p></div></div>
+      <label class="field"><span>Password</span>
+        <div class="pwrow"><input type="text" id="pw-in" value="${esc(info.suggestion)}" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Password"><button class="btn" id="pw-new" title="Make up another one">New one</button><button class="btn" id="pw-copy">Copy</button></div>
+        <span class="hint">Random, made up for you. Press New one for another, or type over it to use your own.</span></label>
+      ${detailsField(info.details)}
+      ${pub}${pend}${extras}
+      <div class="acts"><button class="btn" id="pw-cancel">Cancel</button><button class="btn primary" id="pw-go">Turn on password</button></div>`);
+    wirePw(true); return;
+  }
+  if (!L.known) {
+    dialog(`<div class="pwlead"><i class="on">${ICON.lock}</i><div><h1>This site has a password</h1><p>${L.waiting ? "Its pages are locked on GitHub too. Type the password here to download them to this computer." : "It was set on another computer. Type it here, so pages you publish from this computer are locked with it too."}</p></div></div>
+      <label class="field"><span>The site's password</span><div class="pwrow"><input type="text" id="pw-known" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The site's password"></div></label>
+      <div class="acts"><button class="linkbtn" id="pw-forgot" style="margin-right:auto">Forgot it? Set a new one</button><button class="btn" id="pw-cancel">Cancel</button><button class="btn primary" id="pw-save">Save</button></div>`);
+    $("pw-cancel").onclick = closeDialog;
+    $("pw-known").focus();
+    const save = async () => { const v = $("pw-known").value.trim(); if (!v) return; if (await post("/api/lock/remember", {password: v}) !== null) { closeDialog(); render(); toast(L.waiting ? "Unlocked. The pages are downloaded." : "Saved. Pages you publish are locked with it."); } };
+    $("pw-save").onclick = save; $("pw-known").onkeydown = e => { if (e.key === "Enter") save(); };
+    $("pw-forgot").onclick = () => changeForm(info, pub);
+    return;
+  }
+  dialog(`<div class="pwlead"><i class="on">${ICON.lock}</i><div><h1>Password is on</h1><p>Every page on the live site asks for this password, once on each device.</p></div></div>
+    <label class="field"><span>Password</span>
+      <div class="pwrow"><input type="password" id="pw-cur" readonly value="${esc(info.password)}" aria-label="Current password"><button class="btn" id="pw-show">Show</button><button class="btn" id="pw-copy2">Copy</button></div></label>
+    ${detailsField(info.details, true)}
+    ${pub}
+    <div class="acts"><button class="linkbtn" id="pw-off" style="margin-right:auto">Turn the password off</button><button class="btn" id="pw-cancel">Close</button><button class="btn" id="pw-change">Change password</button></div>`);
+  $("pw-cancel").onclick = closeDialog;
+  $("pw-show").onclick = () => { const i = $("pw-cur"), sh = i.type === "password"; i.type = sh ? "text" : "password"; $("pw-show").textContent = sh ? "Hide" : "Show"; };
+  $("pw-copy2").onclick = () => copyText(info.password, "Password copied.");
+  $("pw-change").onclick = () => changeForm(info, pub);
+  const dl = $("pw-details"), ds = $("pw-dsave");
+  dl.oninput = () => { ds.disabled = dl.value.trim() === (info.details || ""); };
+  ds.onclick = async () => { jobPw = ""; await runJob("/api/lock/details", {details: dl.value.trim()}); };
+  $("pw-off").onclick = async () => {
+    if (!(await confirmBox("Turn the password off?", "Anyone with the link can open the site again. You can turn a password back on any time.", "Turn it off", true))) return;
+    jobPw = ""; await runJob("/api/lock/off", {});
+  };
+}
+function changeForm(info, pub) {
+  dialog(`<div class="pwlead"><i class="on">${ICON.lock}</i><div><h1>Change the password</h1><p>Everyone who opened the site before has to type the new password, once.</p></div></div>
+    <label class="field"><span>New password</span>
+      <div class="pwrow"><input type="text" id="pw-in" value="${esc(info.suggestion)}" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="New password"><button class="btn" id="pw-new" title="Make up another one">New one</button><button class="btn" id="pw-copy">Copy</button></div>
+      <span class="hint">Made up for you. Type over it to use your own.</span></label>
+    ${pub}
+    <div class="acts"><button class="btn" id="pw-cancel">Cancel</button><button class="btn primary" id="pw-go">Change password</button></div>`);
+  wirePw();
+}
+function detailsField(v, withSave) {
+  return `<label class="field" style="margin-top:4px"><span>Google Docs link (optional)</span>
+    <div class="pwrow"><input type="url" id="pw-details" value="${esc(v || "")}" placeholder="https://docs.google.com/…" spellcheck="false" autocomplete="off" style="font:inherit;font-size:14px;font-weight:400">${withSave ? `<button class="btn" id="pw-dsave" disabled>Save link</button>` : ""}</div>
+    <span class="hint">Visitors see “Refer to Google Docs for details.” under the password box. With a link, “Google Docs” opens it.</span></label>`;
+}
+function wirePw(withDetails) {
+  const inp = $("pw-in");
+  $("pw-cancel").onclick = closeDialog;
+  $("pw-new").onclick = async () => { const r = await post("/api/lock/suggest", {}); if (r) { inp.value = r.suggestion; inp.focus(); inp.select(); } };
+  $("pw-copy").onclick = () => copyText(inp.value.trim(), "Password copied.");
+  const go = async () => {
+    const v = inp.value.trim();
+    if (v.length < 6) { toast("Use at least 6 characters.", true); inp.focus(); return; }
+    const body = {password: v};
+    if (withDetails) body.details = $("pw-details").value.trim();
+    jobPw = v; await runJob("/api/lock/set", body);
+  };
+  $("pw-go").onclick = go; inp.onkeydown = e => { if (e.key === "Enter") go(); };
+  inp.focus(); inp.select();
+}
+$("lockbtn").onclick = passwordDialog;
+
+// ---- images on / off ----------------------------------------------------------
+async function imagesDialog() {
+  if (!S || !S.site) return;
+  const site = S.site, I = site.images;
+  if (site.review) { toast("Keep or cancel the change you are looking at first.", true); return; }
+  if (S.job.running) { toast("Wait until the current job has finished.", true); return; }
+  if (coding && !(await leaveCode())) return;
+  await flushEditor();
+  const off = !!(I && I.off);
+  const pick = await new Promise(res => {
+    let mode = "hide";
+    const draw = () => {
+      dialog(`<div class="pwlead"><i>${ICON.image}</i><div><h1>Images</h1><p>Two ways to deal with the photos. Pick one.</p></div></div>
+        <label class="choice ${mode === "hide" ? "on" : ""}"><input type="radio" name="imode" value="hide" ${mode === "hide" ? "checked" : ""}><div><b>${off ? "Show them on the live site again" : "Hide them on the live site"}</b><span>${off ? "The live site is shown without photos right now. Your pages still have them." : "Your pages keep their photos, here and on GitHub, and you can turn them back on any time."}</span></div></label>
+        <label class="choice ${mode === "delete" ? "on" : ""}"><input type="radio" name="imode" value="delete" ${mode === "delete" ? "checked" : ""}><div><b>Delete them from the pages</b><span>Every photo is cut out of the HTML files themselves, so the pages no longer have them, here or on GitHub. Text, drawings, math and interactive figures stay.</span></div></label>
+        <div class="acts"><button class="btn" id="im-cancel">Cancel</button><button class="btn primary" id="im-next">Next</button></div>`);
+      document.querySelectorAll("[name=imode]").forEach(r => r.onchange = () => { mode = r.value; draw(); });
+      $("im-cancel").onclick = () => { closeDialog(); res(""); };
+      $("im-next").onclick = () => res(mode);
+      $("dlg").oncancel = () => res("");
+    };
+    draw();
+  });
+  if (!pick) return;
+  if (pick === "delete") return photosDialog(null);
+  if (!I) {
+    dialog(`<div class="pwlead"><i>${ICON.image}</i><div><h1>Restart Site Publisher first</h1><p>An older Site Publisher is still running in the background. Press Quit (top right), or close the black Site Publisher window, then open Site Publisher again.</p></div></div><div class="acts"><button class="btn primary" id="im-close">OK</button></div>`);
+    $("im-close").onclick = closeDialog; return;
+  }
+  if (!I.canSet) {
+    dialog(`<div class="pwlead"><i>${ICON.image}</i><div><h1>Turn the images off</h1><p>Publish the website once first. Then you can take its photos off here.</p></div></div><div class="acts"><button class="btn primary" id="im-close">OK</button></div>`);
+    $("im-close").onclick = closeDialog; return;
+  }
+  if (I.needPassword) {
+    dialog(`<div class="pwlead"><i>${ICON.image}</i><div><h1>Type the site's password first</h1><p>This site has a password that this computer does not know yet, and the pages have to be locked again when the images change. Press Password and type it, then come back here.</p></div></div><div class="acts"><button class="btn" id="im-close">Close</button><button class="btn primary" id="im-pw">Password</button></div>`);
+    $("im-close").onclick = closeDialog; $("im-pw").onclick = () => { closeDialog(); passwordDialog(); }; return;
+  }
+  const repoLink = site.repoUrl ? `<a href="${esc(site.repoUrl)}" target="_blank" rel="noopener">${esc(site.repoUrl.replace("https://", ""))}</a>` : "GitHub";
+  const pub = I.public ? `<div class="callout"><b>The photos can still be seen on GitHub</b>This repository is public, so the original pages, photos included, can still be opened at ${repoLink}. Only the website is shown without them. Make the repository private to hide them there too.</div>` : "";
+  const pend = site.pending ? `<p class="pwnote">This changes what is published now. Your ${site.pending} unpublished change${site.pending === 1 ? "" : "s"} follow the same setting when you publish.</p>` : "";
+  if (!I.off) {
+    dialog(`<div class="pwlead"><i>${ICON.image}</i><div><h1>Turn the images off</h1><p>Counting the photos…</p></div></div>`);
+    const c = await post("/api/images/count", {}); if (!c) { closeDialog(); return; }
+    dialog(`<div class="pwlead"><i>${ICON.imageoff}</i><div><h1>Turn the images off</h1><p>Every photo is taken off the live website, on every tab. The pages keep their text, drawings, math and interactive figures, and the text widens into the space the photos had.</p></div></div>
+      <div class="facts"><b>${c.images}</b><span>photo${c.images === 1 ? "" : "s"} on ${c.pages} page${c.pages === 1 ? "" : "s"} will be taken off</span></div>
+      <p class="pwnote">Your pages here and on GitHub keep their photos, so you can turn them back on any time. Pages also get much smaller and load faster. Pages you add later are published without photos too, until you turn them back on.</p>
+      ${pub}${pend}
+      <div class="acts"><button class="btn" id="im-cancel">Cancel</button><button class="btn primary" id="im-go">Turn images off</button></div>`);
+    $("im-cancel").onclick = closeDialog;
+    $("im-go").onclick = async () => { jobPw = ""; await runJob("/api/images/set", {on: false}); };
+    return;
+  }
+  dialog(`<div class="pwlead"><i class="off">${ICON.imageoff}</i><div><h1>Images are off</h1><p>Visitors see every page without its photos. The preview here shows it the same way.</p></div></div>
+    ${pub}
+    <div class="acts"><button class="btn" id="im-cancel">Close</button><button class="btn primary" id="im-go">Turn images back on</button></div>`);
+  $("im-cancel").onclick = closeDialog;
+  $("im-go").onclick = async () => { jobPw = ""; await runJob("/api/images/set", {on: true}); };
+}
+$("imgbtn").onclick = imagesDialog;
+
+// ---- delete the photos from the pages themselves ----------------------------
+async function photosDialog(files) {
+  if (!S || !S.site) return;
+  const site = S.site;
+  if (site.review) { toast("Keep or cancel the change you are looking at first.", true); return; }
+  if (coding && !(await leaveCode())) return;
+  await flushEditor();
+  let scope = files && files.length ? "some" : "all";
+  const sel = files && files.length ? files : (selecting && picked.size ? [...picked] : null);
+  $("dlg").classList.add("wide");
+  const counts = {};
+  const draw = async () => {
+    const key = scope;
+    if (!counts[key]) {
+      dialog(`<div class="pwlead"><i class="off">${ICON.imageoff}</i><div><h1>Delete the photos</h1><p>Counting the photos…</p></div></div>`);
+      const c = await post("/api/images/count", scope === "some" ? {files: sel} : {});
+      if (!c) { $("dlg").classList.remove("wide"); closeDialog(); return; }
+      counts[key] = c;
+    }
+    const c = counts[key];
+    const which = sel ? `<label class="field" style="margin:12px 0 0"><span>Which pages</span><select id="ph-scope" style="max-width:none">
+        <option value="all" ${scope === "all" ? "selected" : ""}>Every page</option>
+        <option value="some" ${scope === "some" ? "selected" : ""}>Only the ${sel.length} page${sel.length === 1 ? "" : "s"} I selected</option></select></label>` : "";
+    const none = !c.images;
+    dialog(`<div class="pwlead"><i class="off">${ICON.imageoff}</i><div><h1>Delete the photos</h1><p>Every photo is cut out of ${scope === "some" ? "these pages" : "every page"}, so the HTML files no longer have them. Text, drawings, math and interactive figures stay, and the text widens into the space the photos had.</p></div></div>
+      <div class="facts">${none ? `<b>0</b><span>There are no photos on ${scope === "some" ? "these pages" : "any page"}.</span>` : `<b>${c.images}</b><span>photo${c.images === 1 ? "" : "s"} on ${c.pages} page${c.pages === 1 ? "" : "s"} will be deleted</span><b>${kbmb(c.bytes)}</b><span>smaller once they are gone</span>`}</div>
+      ${which}
+      <p class="pwnote">You see a <b>Before / After</b> preview first and can cancel. Nothing goes online until you press Publish. After publishing, “Undo last publish” still brings them back. Picture files that only these pages used are deleted too.</p>
+      <div class="acts"><button class="btn" id="ph-cancel">Cancel</button><button class="btn dangerfill" id="ph-go" ${none ? "disabled" : ""}>Delete ${c.images || ""} photo${c.images === 1 ? "" : "s"}…</button></div>`);
+    $("ph-cancel").onclick = () => { $("dlg").classList.remove("wide"); closeDialog(); };
+    $("dlg").oncancel = () => $("dlg").classList.remove("wide");
+    if ($("ph-scope")) $("ph-scope").onchange = e => { scope = e.target.value; draw(); };
+    $("ph-go").onclick = async () => {
+      $("ph-go").disabled = true; $("ph-go").textContent = "Deleting…";
+      const r = await post("/api/photos/strip", scope === "some" ? {files: sel} : {});
+      $("dlg").classList.remove("wide"); closeDialog();
+      if (r === null) { render(); return; }
+      selecting = false; picked.clear();
+      pvRev++; pvOld = false;
+      const pages = (S.site.review ? S.site.review.items : []).filter(x => x.file);
+      pvMode = pages[0] ? pages[0].file : "site";
+      render(); $("left").scrollTop = 0;
+      toast("Switch between Before and After to compare.");
+    };
+  };
+  draw();
+}
+function kbmb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round((n || 0) / 1024)) + " KB"; }
+
+// ---- top + bottom bar buttons ---------------------------------------------
+$("sites").onchange = e => openSite(e.target.value);
+$("newsite").onclick = newSite;
+$("pv-before").onclick = () => { pvOld = true; renderPreview(); };
+$("pv-after").onclick = () => { pvOld = false; renderPreview(); };
+$("pv-index").onclick = () => { pvMode = "index"; renderPreview(); };
+$("pv-site").onclick = () => { pvMode = "site"; inspecting = false; renderPreview(); };
+$("publish").onclick = publish;
+$("discard").onclick = async () => { if (await confirmBox("Discard changes?", "Everything you added or changed since the last publish is thrown away. The live site is not affected.", "Discard", true)) { editing = null; if (elem) { elem = null; ecm = null; $("left").innerHTML = ""; } if (coding) { coding = null; cm = null; codeDirty = false; $("left").innerHTML = ""; pvMode = "index"; } act("/api/discard", {}); } };
+$("undo").onclick = async () => { if (await confirmBox("Undo the last publish?", "The live site goes back to how it was before: " + S.site.canUndo + ".", "Undo it", true)) act("/api/undo", {}); };
+$("quit").onclick = async () => {
+  if (S && S.site && S.site.pending && !(await confirmBox("Quit without publishing?", "Your changes stay on this computer and will still be here next time, but they are not live.", "Quit"))) return;
+  try { await fetch("/api/quit", {method: "POST", headers: {"X-SP": "1", "Content-Type": "application/json"}, body: "{}"}); } catch (e) {}
+  document.body.innerHTML = '<div class="setup"><div class="box"><h1>Site Publisher is closed</h1><p>You can close this tab.</p></div></div>';
+};
+
+(async function start() {
+  await refresh();
+  if (S && S.signedIn && !S.site && S.last && S.sites.includes(S.last)) openSite(S.last);
+})();
+</script>
+</body>
+</html>

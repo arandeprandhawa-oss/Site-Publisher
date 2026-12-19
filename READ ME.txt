@@ -1,0 +1,313 @@
+SITE PUBLISHER
+==============
+
+Puts HTML pages on your GitHub Pages sites. You add the page; it makes the tab,
+the index card, the totals, the zoom and the upload.
+
+START
+  Double-click "Site Publisher.bat". A small black window opens (leave it open)
+  and the app opens in your browser. The first time you open a site it is
+  downloaded, which takes a moment.
+
+  Optional: double-click "Add desktop shortcut.bat" once to get a desktop icon.
+
+UPDATING SITE PUBLISHER
+  Unzip the new version over your old Site Publisher folder and say yes when
+  Windows asks to replace files. The update has no "instructions" folder, so
+  your .md files are left exactly as they are. Close the black window (or
+  press Quit) first, then open Site Publisher again.
+
+ADD A PAGE
+  1. Pick the website at the top (it remembers the last one).
+  2. Drag the .html file onto the window. The zip from Claude works too, and so
+     do several files at once. Pages from ChatGPT or any other chat work the
+     same way.
+  3. Check the preview on the right, then press "Keep it" (or cancel).
+  4. Click a card if you want to change its words.
+  5. Press Publish. The link is shown when it is live.
+
+WHAT IT DOES FOR YOU
+  - New page: adds a tab (in lecture / section order) and a card on the index
+    page, written the same way as the cards already there.
+  - Same page again: replaces the old version. The card keeps its words and gets
+    fresh labels (date, pages, images). See "New page or replacement?" below
+    for how it tells.
+  - Totals on the index ("8 lectures", "98 PDF pages", "12.1 - 13.4") are
+    recounted.
+  - The site zoom is applied to every page.
+  - Pictures that sit next to a page come along when you use "Choose files".
+  - An index.html inside a zip is left out, because the index is kept for you.
+
+NEW PAGE OR REPLACEMENT?
+  When you drop a page, Site Publisher works out whether it is a new page or a
+  new version of one you already have, and says why on the preview screen.
+  It counts as a replacement when:
+  - it has the same file name, or the same name once the bits a download adds
+    are ignored: "formula-sheet (1).html", "notes - Copy.html", "notes_final",
+    "notes v2" all match "notes";
+  - it has the same number on its card ("Lecture 9", "3.1-3.3");
+  - or what is on it matches: the same title and most of the same sections.
+  A replacement keeps the old page's file name, tab and link.
+  When it only might be a replacement (the sections look alike but the title
+  is different, say), the card says "Your call" and the page is added as a new
+  page for now. Press "Replace ..." or "Keep it as a new page".
+  Every card also has a "Not right?" menu: make it a new page instead, or pick
+  the page it should replace. The preview updates straight away. Nothing is
+  kept until you press Keep it.
+
+MAKE A NEW PAGE WITH CLAUDE
+  Press "Make a new page with Claude" (beside Choose files), then "Open in
+  Claude".
+  - Claude opens with your instructions file attached (stats.md for the stats
+    site, the calc file for the calc site; it is remembered per website and you
+    can pick another), plus your current index page and a list of your pages.
+  - Send the message. Claude asks for the lecture PDF: attach it.
+  - When Claude saves the finished page, a "Preview it" notice appears here.
+    Keep it and the tab and index card are made for you. Then Publish.
+  - The instruction files live in the "instructions" folder. See
+    "Instructions files" below to make or change them inside the app.
+  - Whatever your instructions file says, the message also asks for a row of
+    section buttons at the top of the page that stays on screen as you scroll,
+    with the section you are reading highlighted in blue, and the row sliding
+    sideways to keep that button in view. Site Publisher does not add this to
+    pages itself: the AI builds it into the page. (The same goes for ChatGPT.)
+
+MAKE A NEW PAGE WITH CHATGPT
+  In the same window, press "Open in ChatGPT".
+  - The message is copied, ChatGPT opens in your browser and the folder with
+    the files to attach opens too.
+  - Paste the message (Ctrl+V), drag in the files it lists, attach the
+    lecture PDF and send.
+  - ChatGPT cannot save into your folders, so download the page it makes and
+    drop it on Site Publisher. It works out whether the page is new or
+    replaces one, and shows you the preview as usual.
+
+INSTRUCTIONS FILES (.md)
+  - "+ New file..." (in the Make a new page window) writes a new one. It
+    starts with Site Publisher's starting file, which already asks for the
+    section buttons that follow you and for a search bar on the index. Or start
+    blank, or from a copy of one you have. Give it a name, and press Save, or
+    "Save and use it for this website".
+  - "Edit" changes the file that is chosen.
+  - Or drag a .md file onto the Site Publisher window. It is saved in the
+    "instructions" folder instead of being treated as a page.
+  - A different file with the same name is never replaced without asking:
+    you can replace it or keep both.
+  - New files are saved in the "instructions" folder next to "Site
+    Publisher.bat". Files you added with an older Site Publisher (with "Use a
+    different file") are still listed and still work.
+
+QUICK FIX
+  The Quick fix button (top right) checks three things and repairs what it can:
+  - This computer: cards, totals, tab bar and zoom; stuck locks; broken links.
+  - GitHub: unpublished changes, and changes made somewhere else.
+  - The live site: whether GitHub built it, and whether every file online
+    matches what you published.
+  It then offers the right next step: Publish now, Ask GitHub to build again,
+  or Open the live site fresh (which gets around your browser's saved copy).
+  "Start over with a fresh copy" downloads the site again if all else fails.
+
+PASSWORD
+  Press Password (top right, beside Quick fix) to put a password on the site.
+  - A random password is made up for you: 16 letters and numbers in groups of
+    four, like k7Qm-xP4t-Rw9z-Hc3n (no look-alikes such as 0 and O). Press
+    "New one" for another, or type over it to use your own.
+  - Press "Turn on password". The live site now asks visitors for it. Each
+    person types it once; their browser remembers it, so they are not asked
+    again until you change the password.
+  - Every Publish after that locks your new pages too. Adding and editing pages
+    here works exactly as before, and the preview is not locked.
+  - The password screen says "Refer to Google Docs for details." Paste a Google
+    Docs link in the Password window (optional) and "Google Docs" opens it. You
+    can change the link later with "Save link"; it goes live in about a minute.
+  - Press Password again to see it, copy it, change it (everyone is asked for
+    the new one, once) or turn it off.
+  - The password is kept on this computer only, in
+    %LOCALAPPDATA%\SitePublisher\settings.json. On another computer, Password
+    asks you to type it once.
+  - The files on GitHub are locked too. Opening the repository on github.com,
+    or using "Download ZIP", only gives pages that ask for the password (they
+    still open in a browser once you type it). Your original files are kept on
+    the "main" branch encrypted, so only Site Publisher, with the password, can
+    turn them back into pages.
+  - A site that got its password with an older Site Publisher: press Publish
+    once and its files on GitHub are locked too. Quick fix tells you if this is
+    still needed.
+  - The first locked publish starts the site's history again, so earlier
+    readable versions are no longer on any branch. GitHub can still show an
+    old version to someone who has its exact link (for example from the
+    repository's Activity page) until GitHub Support removes it. Making the
+    repository private hides those as well.
+  - On another computer, type the password once (Password) and the pages are
+    downloaded and unlocked.
+  - Pictures kept as separate files next to a page are not locked; everything
+    inside the pages (including the photos and math in them) is.
+  - How it works: the locked copy is kept on a branch called "protected-site",
+    which GitHub Pages shows and github.com opens on. Your real files are on
+    "main", encrypted. Turning the password off puts the readable files back
+    on "main", points Pages back and removes "protected-site".
+
+IMAGES
+  Press Images (top right, beside Password). It asks which of two things you
+  want:
+  - Hide them on the live site: described just below. Your pages keep their
+    photos and you can turn them back on.
+  - Delete them from the pages: see "Delete the photos" below.
+
+IMAGES ON / OFF (HIDE THEM ON THE LIVE SITE)
+  Choose "Hide them on the live site" to take every photo off the live
+  website, on every tab.
+  - The pages keep their text, drawings, math and interactive figures; the text
+    widens into the space the photos had. Pages get much smaller and faster.
+  - Your pages here and on GitHub keep their photos, so press Images again and
+    "Turn images back on" to put them back.
+  - While images are off, every Publish leaves the photos out of new pages too,
+    and the preview here shows the site without them.
+  - Works with or without a password. The password stays as it is.
+  - Public repository without a password: the original pages, photos included,
+    can still be opened on github.com. With a password on, they are locked
+    there too. Without one, make the repository private to hide them.
+
+DELETE THE PHOTOS (FROM THE PAGES THEMSELVES)
+  Images > "Delete them from the pages", or Select some pages and press
+  "Delete their photos".
+  - Every photo is cut out of the HTML files, so the pages no longer have them,
+    here or on GitHub. Text, drawings, math and interactive figures stay, and
+    the text widens into the space the photos had.
+  - Picture files that only those pages used are deleted too. A picture that
+    another page still uses is kept.
+  - You see how many photos and how many MB first, then a Before / After
+    preview. "Cancel, put it back" restores everything. Nothing is live until
+    you press Publish, and "Undo last publish" still brings them back after.
+
+SELECT SEVERAL PAGES
+  Press Select (beside the Pages heading). Each page gets a checkbox; click a
+  page to check it, or press "Select all".
+  - Delete their photos: as above, for just those pages.
+  - Send to Claude: like "Send all pages to Claude", but only those pages.
+  - Remove pages: takes them and their cards off the site (one page has to
+    stay). Nothing changes online until you publish.
+  - Done goes back to the normal list.
+
+PREVIEW FIRST, THEN KEEP OR CANCEL
+  Whenever a file comes in (a drop, a replacement, or a page back from Claude)
+  you get a "Check it before you keep it" screen. The page is on the right with
+  Before and After buttons. "Keep it" keeps the change (still not live until
+  you publish). "Cancel, put it back" restores everything exactly as it was.
+
+REPLACE A PAGE
+  Press the two-arrows button beside a page and choose the new HTML file. The
+  page keeps its file name, tab and link. You preview it first.
+
+EDIT A PAGE WITH CLAUDE
+  Press the star button beside a page, then "Open in Claude".
+  - A light copy (about 90 KB instead of 2 MB) is made in
+    Documents\Site Publisher\For Claude and attached to a new Claude task with
+    the instructions filled in. Type what you want changed and send.
+  - When Claude saves the page, a "Preview it" notice appears here. You see
+    Before and After, then keep it or cancel.
+  - If Claude hands you a file to download instead, use Replace on that page.
+    The photos and math are put back either way.
+  - Needs the Claude app for Windows. "Open a normal chat instead" works too:
+    drag the file in yourself.
+
+SEND ALL PAGES TO CLAUDE
+  Press "Send all pages to Claude" (beside the Pages heading), then "Open in
+  Claude".
+  - A light copy of every page (photos and math folded into markers, like the
+    star button) is made in Documents\Site Publisher\For Claude\All pages\<site>,
+    with a list of the pages in tab order. A new Claude task opens with all of
+    them attached and the instructions filled in.
+  - Type what you want at the end (a question about the pages, or changes to
+    one, some or all of them) and send.
+  - For every page Claude saves, a "Preview it" notice appears here. Each one
+    gets its own Before and After, then keep it or cancel.
+  - "Open a normal chat instead" copies the instructions and shows a zip with
+    every page in one file, so you only drag in one thing.
+  - If Claude already saved pages you have not looked at yet, the button asks
+    you to Preview or Ignore them first, so nothing is overwritten.
+
+A SEARCH BAR ON THE INDEX PAGE
+  Site Publisher does not add one itself. Press the star button beside your
+  index page (Home) and ask Claude, for example "add the search bar". The
+  message for the index page already describes it: a search box above the
+  cards that filters them as you type, finds cards added later too, and opens
+  with the / key. Keep the change, then Publish. Sites that already have a
+  search bar (like Calc III) keep theirs.
+
+EDIT A CARD WITH CLAUDE
+  Open a card (pencil button, or click it in the preview), press "Ask Claude to
+  rewrite it", say what you want, copy the four lines Claude answers with, then
+  press "Paste Claude's answer". "Cancel changes" puts the old card back.
+
+INSPECT (HOVER AND EDIT)
+  Press Inspect (above the preview, beside "Open in a tab"). It works like
+  "Inspect element" in a browser.
+  - Hover over the page: each part lights up blue with its tag and size, such
+    as "p.note 640 x 48".
+  - Click a part: its HTML opens on the left, and it stays outlined in orange.
+    Edit it and press Save (Ctrl+S). The page on the right refreshes.
+  - The line of names above the code (body > main > section > p) is where the
+    part sits. Click one to pick the part around it. Hovering one outlines it.
+  - Photos, formulas and drawings are folded into grey markers, as in the code
+    editor. A formula or drawing is picked as a whole.
+  - Delete takes the part out of the page. "Show in page code" opens the whole
+    page's code with that part selected.
+  - With a page's code already open, clicking a part selects its code there.
+  - Esc, or Inspect again, stops. Whole site turns it off. Nothing is live
+    until you press Publish.
+
+EDIT A PAGE'S CODE
+  Press the </> button beside a page (or "Edit the page's code" in the card
+  editor). The code opens on the left with the page on the right.
+  - Photos, drawings and typeset math are folded into grey markers such as
+    [[math 4 · x_i]] so a 2 MB page reads like normal HTML. You can move, copy
+    or delete a marker; what it stands for is put back exactly when you save.
+  - "Go to section" jumps to a heading. Find is Ctrl+F, Replace is Ctrl+H.
+  - Save is Ctrl+S. The page on the right refreshes. Nothing is live until you
+    press Publish.
+  - "Put back published version" undoes all edits to that page.
+  - "Show math and drawing code" unfolds the SVG code if you need it.
+  - A formula cannot be re-typeset here: to change the math itself, ask Claude
+    for a new page and drop it in.
+
+OTHER THINGS
+  - Pages list: drag to reorder, click a name to look at the page, pencil to
+    rename the tab or edit the card, bin to remove.
+  - Site: change the name in the tab bar or the zoom.
+  - Discard changes: throw away everything since the last publish.
+  - Undo last publish: put the live site back how it was.
+  - New website: makes a new GitHub Pages site with its own index page.
+
+NEEDS
+  Windows, Python 3.8 or newer, Git and the GitHub CLI. (The password uses Windows
+  PowerShell, which every Windows computer has.) Git and the GitHub CLI
+  are already there if you used Publish-Site.ps1. Anything missing is offered
+  for install the first time.
+
+GOOD TO KNOW
+  - Clicking a card on the index page switches to that page's tab, and every
+    page loads its newest copy (no more old versions from the browser's memory).
+    Sites published with an older Site Publisher get this after you press
+    "Rebuild the tab bar" in the Site panel and publish once.
+  - Nothing goes online until you press Publish.
+  - Your sites are kept in %LOCALAPPDATA%\SitePublisher so opening them is fast.
+    Deleting that folder is safe; they are downloaded again.
+  - The code editor is CodeMirror 5 (MIT licence, in app\vendor).
+  - The app only talks to this computer and GitHub. Close the black window, or
+    press Quit, when you are done.
+  - Sites made with Publish-Site.ps1 open as they are, and the old script still
+    works on them.
+
+BEST CARDS
+  A page can say exactly what its card should be, with a small block in its
+  <head>. The two instruction files in "instructions" now ask Claude to add it:
+
+  <script type="application/json" id="site-card">
+  {"num": "Lecture 9", "title": "...", "text": "topic · topic · topic",
+   "date": "2026-10-19", "textbook": "Devore §3.5-3.6", "pages": 12,
+   "images": 30, "tab": "Lecture 9 · Short Name"}
+  </script>
+
+  Without the block the card is worked out from the page: its heading, its
+  section links, and the date / pages / images in its header.

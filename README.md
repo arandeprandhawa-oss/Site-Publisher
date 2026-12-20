@@ -4,6 +4,8 @@ A small Windows app that puts HTML pages on your GitHub Pages sites. You add the
 
 Current version: **1.8**
 
+📘 **[Illustrated guide (PDF)](Site%20Publisher%20Guide.pdf)**: every screen, with annotated screenshots and step-by-step instructions.
+
 ## Features
 
 - **Add pages by drag and drop.** Single `.html` files, several at once, or a zip from Claude or ChatGPT.
@@ -67,7 +69,8 @@ The app only talks to your computer and GitHub.
 
 ## Full guide
 
-See [`READ ME.txt`](READ%20ME.txt) for everything else: making pages with Claude or ChatGPT, instruction files, password details, images, selecting several pages, Inspect, the code editor and card blocks.
+- [`Site Publisher Guide.pdf`](Site%20Publisher%20Guide.pdf): the illustrated guide, with annotated screenshots of every feature.
+- [`READ ME.txt`](READ%20ME.txt): the plain-text guide that ships with the app. It covers making pages with Claude or ChatGPT, instruction files, password details, images, selecting several pages, Inspect, the code editor and card blocks.
 
 ## Credits
 

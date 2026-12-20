@@ -1,4 +1,5 @@
 @echo off
+rem Site Publisher 1.9 - starts the app: finds Python, then runs app\server.py
 setlocal
 title Site Publisher
 cd /d "%~dp0"

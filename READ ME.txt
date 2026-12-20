@@ -271,6 +271,31 @@ EDIT A PAGE'S CODE
   - A formula cannot be re-typeset here: to change the math itself, ask Claude
     for a new page and drop it in.
 
+SIGN OUT
+  Press Sign out (top right, beside "Signed in as ..."). Site Publisher has no
+  account of its own: it uses the GitHub sign-in on this computer (the GitHub
+  CLI), so signing out here signs Git and the GitHub CLI out on this computer too.
+  - Changes you have not published stay on this computer and are there again
+    when you sign back in. The window lists them first.
+  - Tick "Also delete this account's files on this computer" to delete the
+    downloaded copies of your sites, the saved site passwords and the copies
+    made for Claude. Use it on a shared computer. Your websites on GitHub are
+    not touched; they are downloaded again next time.
+  - To sign back in, press "Sign in to GitHub" on the first screen.
+
+UNINSTALL
+  Press "Uninstall..." at the bottom of the page list (beside the version), or
+  on the first screen. The window lists exactly what gets deleted:
+  - the Site Publisher folder itself,
+  - %LOCALAPPDATA%\SitePublisher (copies of your sites, settings, passwords),
+  - Documents\Site Publisher\For Claude,
+  - the desktop shortcut.
+  "Keep my instruction files" (ticked) copies your .md files to
+  Documents\Site Publisher instructions first. "Also sign out of GitHub" signs
+  the GitHub CLI out as well. Your websites on GitHub are not touched. Python,
+  Git and the GitHub CLI stay installed, because other programs can use them;
+  remove them in Windows Settings > Apps if you want to.
+
 OTHER THINGS
   - Pages list: drag to reorder, click a name to look at the page, pencil to
     rename the tab or edit the card, bin to remove.

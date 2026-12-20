@@ -31,7 +31,8 @@ button{cursor:pointer}
 select,.in{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 10px;min-width:0}
 select{max-width:300px;min-width:150px}
 .grow{flex:1}
-.who{color:var(--muted);font-size:13px;white-space:nowrap}
+.who{color:var(--muted);font-size:13px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.who + #signout{margin-left:-8px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:7px 13px;white-space:nowrap;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;gap:7px}
 .btn:hover{border-color:var(--accent);color:var(--accent)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:650}
@@ -268,6 +269,15 @@ dialog.wide{max-width:min(620px,94vw)}
 .selbar .grow{flex:1}
 .selbar .btn svg{width:14px;height:14px}
 h2 .btn.small{font:inherit;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none}
+/* sign out and uninstall */
+.setupfoot{margin:22px 0 0;text-align:right}
+.unl{list-style:none;padding:0;margin:4px 0 2px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.unl li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 13px;border-top:1px solid var(--line);font-size:13.5px}
+.unl li:first-child{border-top:0}
+.unl li .p{grid-column:1/-1;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--muted);word-break:break-all}
+.unl li .sz{color:var(--muted);font-variant-numeric:tabular-nums}
+.unl li.keep{background:var(--soft)}.unl li.keep b{color:var(--muted)}
+.dlg .sec{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
 /* images window */
 .choice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:8px 0;cursor:pointer}
 .choice.on{border-color:var(--accent);background:var(--accent-bg)}
@@ -303,6 +313,7 @@ h2 .btn.small{font:inherit;font-size:13px;font-weight:600;letter-spacing:0;text-
   <button class="btn" id="quickfix" hidden title="Check the site, GitHub and the live site, and repair what can be repaired"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 2.2a3.4 3.4 0 00-3.5 4.6L2.3 11.2a1.4 1.4 0 002 2l4.4-4.4a3.4 3.4 0 004.6-3.5l-2.1 2.1-1.9-.5-.5-1.9z"/></svg>Quick fix</button>
   <a class="btn" id="livelink" target="_blank" rel="noopener" hidden>Open live site &#8599;</a>
   <span class="who" id="who"></span>
+  <button class="btn ghost" id="signout" hidden title="Sign out of GitHub on this computer">Sign out</button>
   <button class="btn ghost" id="quit" title="Close Site Publisher">Quit</button>
 </header>
 
@@ -357,6 +368,8 @@ const picked = new Set(); // pages checked while selecting
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ICON = {
+  signout:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 13.5H3.2a.7.7 0 01-.7-.7V3.2a.7.7 0 01.7-.7h3.3M10.5 11L13.5 8l-3-3M13.3 8H6.5"/></svg>',
+  trash:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.5 4.5V3a.8.8 0 01.8-.8h1.4a.8.8 0 01.8.8v1.5M4 4.5l.7 8.6a1 1 0 001 .9h4.6a1 1 0 001-.9l.7-8.6"/></svg>',
   claude:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 1.8v12.4M1.8 8h12.4M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8"/></svg>',
   swap:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h9.5M10 3l2.5 2.5L10 8M13 10.5H3.5M6 8l-2.5 2.5L6 13"/></svg>',
   code:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/></svg>',
@@ -418,7 +431,10 @@ function promptBox(title, text, value, yes) {
 // ---- render ----------------------------------------------------------------
 function render() {
   const site = S && S.site;
-  $("who").textContent = S && S.account ? "Signed in as " + S.account : "";
+  // the account name only (with "Signed in as" on hover), so Sign out and Quit fit on one line
+  $("who").innerHTML = S && S.account ? `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="5.6" r="2.8"/><path d="M2.8 13.6c.8-2.6 2.8-3.9 5.2-3.9s4.4 1.3 5.2 3.9"/></svg>${esc(S.account)}` : "";
+  $("who").title = S && S.account ? "Signed in to GitHub as " + S.account : "";
+  $("signout").hidden = !(S && S.account);
   $("sitepick").hidden = !(S && S.signedIn && S.sites.length);
   $("work").hidden = !site; $("bar").hidden = !site; $("setup").hidden = !!site;
   $("livelink").hidden = !site || site.isNew; $("quickfix").hidden = !site; $("lockbtn").hidden = !site;
@@ -445,7 +461,10 @@ function render() {
   else if (editing) renderEditor(); else renderLeft();
   renderBar(); renderPreview();
 }
-function setup(html) { $("setupbox").innerHTML = html; }
+function setup(html) {
+  $("setupbox").innerHTML = html + `<p class="setupfoot"><button class="linkbtn" id="s-uninstall">Uninstall Site Publisher…</button></p>`;
+  $("s-uninstall").onclick = uninstallDialog;
+}
 function renderSetup() {
   if (!S.tools.git || !S.tools.gh) {
     const miss = [!S.tools.git && "Git", !S.tools.gh && "the GitHub CLI"].filter(Boolean).join(" and ");
@@ -613,7 +632,7 @@ function renderLeft() {
   if (S.notes.length) {
     h += `<h2>Activity</h2><div class="panel">` + S.notes.slice().reverse().slice(0, 12).map(n => `<div class="note ${esc(n.kind)}"><time>${esc(n.t)}</time><span>${esc(n.text)}</span></div>`).join("") + `</div>`;
   }
-  h += `<p class="note" style="margin-top:18px;justify-content:space-between"><span>Site Publisher ${esc(S.version)}</span>${site.repoUrl ? `<a href="${esc(site.repoUrl)}" target="_blank" rel="noopener" style="color:inherit">Files on GitHub ↗</a>` : ""}</p>`;
+  h += `<p class="note" style="margin-top:18px;justify-content:space-between"><span>Site Publisher ${esc(S.version)} · <button class="linkbtn" id="uninstall">Uninstall…</button></span>${site.repoUrl ? `<a href="${esc(site.repoUrl)}" target="_blank" rel="noopener" style="color:inherit">Files on GitHub ↗</a>` : ""}</p>`;
 
   const left = $("left"), y = left.scrollTop;
   left.innerHTML = h; left.scrollTop = y;
@@ -636,6 +655,7 @@ function wireLeft() {
   document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openEditor(b.dataset.edit));
   document.querySelectorAll("[data-code]").forEach(b => b.onclick = () => openCode(b.dataset.code));
   $("newpage").onclick = newPageDialog;
+  $("uninstall").onclick = uninstallDialog;
   if ($("allclaude")) $("allclaude").onclick = askClaudeAll;
   if ($("inbox-take")) $("inbox-take").onclick = async () => { if (await post("/api/newpage/take", {}) !== null) afterImport(); else render(); };
   if ($("inbox-ignore")) $("inbox-ignore").onclick = () => act("/api/newpage/ignore", {}, false);
@@ -1792,6 +1812,77 @@ $("pv-site").onclick = () => { pvMode = "site"; inspecting = false; renderPrevie
 $("publish").onclick = publish;
 $("discard").onclick = async () => { if (await confirmBox("Discard changes?", "Everything you added or changed since the last publish is thrown away. The live site is not affected.", "Discard", true)) { editing = null; if (elem) { elem = null; ecm = null; $("left").innerHTML = ""; } if (coding) { coding = null; cm = null; codeDirty = false; $("left").innerHTML = ""; pvMode = "index"; } act("/api/discard", {}); } };
 $("undo").onclick = async () => { if (await confirmBox("Undo the last publish?", "The live site goes back to how it was before: " + S.site.canUndo + ".", "Undo it", true)) act("/api/undo", {}); };
+// ---- sign out of GitHub ---------------------------------------------------------
+// Site Publisher has no account of its own: it uses the GitHub sign-in on this computer (the GitHub CLI).
+async function signOutDialog() {
+  if (S && S.site && S.site.review) { toast("Keep or cancel the change you are looking at first.", true); return; }
+  if (S && S.job.running) { toast("Wait until the current job has finished.", true); return; }
+  if (coding && !(await leaveCode())) return;
+  await flushEditor();
+  const info = await post("/api/signout/info", {}); if (!info) return;
+  const un = Object.entries(info.unpublished || {});
+  let forget = false;
+  const draw = () => {
+    dialog(`<div class="pwlead"><i>${ICON.signout}</i><div><h1>Sign out of GitHub?</h1><p>Site Publisher uses the GitHub sign-in on this computer, which is <b>${esc(info.account)}</b>. Signing out here also signs Git and the GitHub CLI out on this computer.</p></div></div>
+      ${un.length ? `<div class="callout"><b>Not published yet</b>${un.map(([r, n]) => `${esc(r)}: ${n} changed file${n === 1 ? "" : "s"}`).join("<br>")}<br>${forget ? "These changes will be deleted." : "They stay on this computer and are here again when you sign back in."}</div>` : ""}
+      <label class="choice ${forget ? "on" : ""}"><input type="checkbox" id="so-forget" ${forget ? "checked" : ""}><div><b>Also delete this account's files on this computer</b><span>The downloaded copies of your sites${info.size ? ` (${esc(info.size)})` : ""}, ${info.passwords ? `the ${info.passwords} saved site password${info.passwords === 1 ? "" : "s"}, ` : ""}and the copies made for Claude. Your websites on GitHub are not touched; they download again next time.</span></div></label>
+      <p class="pwnote">Tick it on a shared computer, or before someone else signs in with their own account.</p>
+      <div class="acts"><button class="btn" id="so-cancel">Cancel</button><button class="btn ${forget ? "dangerfill" : "primary"}" id="so-go">${forget ? "Delete and sign out" : "Sign out"}</button></div>`);
+    $("so-forget").onchange = e => { forget = e.target.checked; draw(); };
+    $("so-cancel").onclick = closeDialog;
+    $("so-go").onclick = async () => {
+      $("so-go").disabled = true; $("so-go").textContent = "Signing out…";
+      if (await post("/api/signout", {forget}) === null) { draw(); return; }
+      closeDialog(); editing = null; coding = null; cm = null; elem = null; inspecting = false; pvRev++;
+      render(); toast(forget ? "Signed out. This account's files are deleted from this computer." : "Signed out of GitHub.");
+    };
+  };
+  draw();
+}
+$("signout").onclick = signOutDialog;
+
+// ---- uninstall ----------------------------------------------------------------
+// Deletes the program folder, its data, the copies for Claude and the desktop shortcut. Websites on GitHub stay.
+async function uninstallDialog() {
+  if (S && S.site && S.site.review) { toast("Keep or cancel the change you are looking at first.", true); return; }
+  if (S && S.job && S.job.running) { toast("Wait until the current job has finished.", true); return; }
+  if (coding && !(await leaveCode())) return;
+  await flushEditor();
+  const info = await post("/api/uninstall/info", {}); if (!info) return;
+  const un = Object.entries(info.unpublished || {}), n = info.instructions.length;
+  let keep = true, out = false;
+  $("dlg").classList.add("wide");
+  const shut = () => { $("dlg").classList.remove("wide"); closeDialog(); };
+  const draw = () => {
+    dialog(`<div class="pwlead"><i class="off">${ICON.trash}</i><div><h1>Uninstall Site Publisher</h1><p>This removes Site Publisher from this computer. Your websites on GitHub are not touched: they stay online, and you can install Site Publisher again any time.</p></div></div>
+      <div class="sec">What gets deleted</div>
+      <ul class="unl">${info.items.map(it => `<li class="${it.keep ? "keep" : ""}"><b>${esc(it.what)}${it.keep ? " (kept)" : ""}</b><span class="sz">${esc(it.size || "")}</span><span class="p">${esc(it.path)}${it.why ? " · " + esc(it.why) : ""}</span></li>`).join("")}</ul>
+      ${un.length ? `<div class="callout"><b>Not published yet: these changes will be lost</b>${un.map(([r, c]) => `${esc(r)}: ${c} changed file${c === 1 ? "" : "s"}`).join("<br>")}<br>Close this and press Publish first if you want to keep them.</div>` : ""}
+      ${n ? `<label class="choice ${keep ? "on" : ""}"><input type="checkbox" id="un-keep" ${keep ? "checked" : ""}><div><b>Keep my instruction files</b><span>${n} file${n === 1 ? "" : "s"} (${esc(info.instructions.slice(0, 3).join(", "))}${n > 3 ? "…" : ""}) ${keep ? "are copied to" : "would be copied to"} <span class="mono">${esc(info.keepTo)}</span> first.</span></div></label>` : ""}
+      ${info.account ? `<label class="choice ${out ? "on" : ""}"><input type="checkbox" id="un-out" ${out ? "checked" : ""}><div><b>Also sign out of GitHub (${esc(info.account)})</b><span>Signs Git and the GitHub CLI out on this computer too. Leave it unticked if you use them for other things.</span></div></label>` : ""}
+      <p class="pwnote">Python, Git and the GitHub CLI stay installed, because other programs can use them. To remove them as well, use Windows Settings → Apps → Installed apps.</p>
+      <div class="acts"><button class="btn" id="un-cancel">Cancel</button><button class="btn dangerfill" id="un-go">Uninstall</button></div>`);
+    if ($("un-keep")) $("un-keep").onchange = e => { keep = e.target.checked; draw(); };
+    if ($("un-out")) $("un-out").onchange = e => { out = e.target.checked; draw(); };
+    $("un-cancel").onclick = shut;
+    $("dlg").oncancel = () => $("dlg").classList.remove("wide");
+    $("un-go").onclick = async () => {
+      $("un-go").disabled = true; $("un-go").textContent = "Uninstalling…";
+      const r = await post("/api/uninstall", {keepInstructions: keep, signOut: out});
+      if (r === null) { draw(); return; }
+      const d = r || {};
+      shut();
+      document.body.innerHTML = `<div class="setup"><div class="box"><h1>Site Publisher is uninstalled</h1>
+        <p>${d.app ? "The program folder is being deleted now. " : ""}Your websites on GitHub are still online.</p>
+        ${d.kept ? `<p>Your instruction files are in <span class="mono">${esc(d.kept)}</span>.</p>` : ""}
+        ${d.signedOut ? `<p>Signed out of GitHub (${esc(d.signedOut)}).</p>` : ""}
+        ${(d.left || []).length ? `<p>These could not be deleted because something was using them. Delete them yourself: <span class="mono">${(d.left || []).map(esc).join("<br>")}</span></p>` : ""}
+        <p>You can close this tab.</p></div></div>`;
+    };
+  };
+  draw();
+}
+
 $("quit").onclick = async () => {
   if (S && S.site && S.site.pending && !(await confirmBox("Quit without publishing?", "Your changes stay on this computer and will still be here next time, but they are not live.", "Quit"))) return;
   try { await fetch("/api/quit", {method: "POST", headers: {"X-SP": "1", "Content-Type": "application/json"}, body: "{}"}); } catch (e) {}

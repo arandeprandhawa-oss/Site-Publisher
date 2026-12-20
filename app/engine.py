@@ -14,7 +14,7 @@ import zipfile
 from html.parser import HTMLParser
 from urllib.parse import quote, unquote
 
-VERSION = "1.8"
+VERSION = "1.9"
 
 # ----------------------------------------------------------------------------
 # Small HTML tree that remembers where every element sits in the source text,

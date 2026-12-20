@@ -3,6 +3,7 @@
 # Nothing here is reachable from other computers: it only listens on 127.0.0.1.
 # Standard library only. Needs Git and the GitHub CLI (gh), which the old script already installed.
 
+import filecmp
 import hashlib
 import hmac
 import io
@@ -120,12 +121,16 @@ class Hub:
         self.user_id = ""
         self.site_names = None
         self.served = {}         # repo -> settings of the copy GitHub shows (password on and/or images off)
+        self.signed_out = False  # tests only: the fake GitHub account was signed out
 
     def tools(self):
         return {"git": bool(shutil.which("git")), "gh": bool(FAKE) or bool(shutil.which("gh"))}
 
     def sign_in_state(self, force=False):
         if FAKE:
+            if self.signed_out:
+                self.login = ""
+                return False
             self.login = "tester"
             return True
         if self.login and not force:
@@ -2187,6 +2192,190 @@ class App:
         self.open(repo)
         self.say("Downloaded a fresh copy of the site from GitHub.", "good")
 
+    # --- sign out and uninstall -----------------------------------------------------------
+    # Site Publisher has no account of its own: it uses the GitHub CLI's sign-in on this computer.
+    # Signing out therefore signs the GitHub CLI (and Git, which uses it) out on this computer.
+    # Uninstalling deletes the app folder, its data folder, the folder for Claude and the desktop shortcut;
+    # it never touches the websites on GitHub, and leaves Python, Git and the GitHub CLI installed.
+    def _close(self):
+        """Forget the open site. Its files stay on this computer."""
+        self.site, self.review, self.repo, self.dir, self.url, self.is_new = None, None, "", "", "", False
+        self.exports, self.locked, self.lock_known, self.source, self.waiting = {}, None, False, {}, False
+        self.results, self.images_off = [], False
+
+    def _unpublished(self):
+        """{repo: number of changed files} for this account's downloaded sites that have changes not on GitHub."""
+        out = {}
+        login = self.hub.login
+        base = os.path.join(DATA, "sites", login) if login else ""
+        if not base or not os.path.isdir(base):
+            return out
+        for repo in sorted(os.listdir(base)):
+            d = os.path.join(base, repo)
+            if not os.path.isdir(os.path.join(d, ".git")):
+                continue
+            code, st, _ = run(["git", "-C", d, "status", "--porcelain=v1"], timeout=60)
+            n = sum(1 for line in st.splitlines() if line.strip() and not line.endswith("README.md")) if code == 0 else 0
+            if n:
+                out[repo] = n
+        return out
+
+    @staticmethod
+    def _size(path):
+        total = 0
+        for root, _dirs, files in os.walk(path):
+            for f in files:
+                try:
+                    total += os.path.getsize(os.path.join(root, f))
+                except OSError:
+                    pass
+        return total
+
+    def sign_out_info(self):
+        login = self.hub.login if self.hub.sign_in_state() else ""
+        mine = [os.path.join(DATA, "sites", login), os.path.join(DATA, "exports", login)] if login else []
+        size = sum(self._size(p) for p in mine if os.path.isdir(p)) + (self._size(EXCHANGE) if os.path.isdir(EXCHANGE) else 0)
+        return {"account": login, "unpublished": self._unpublished(), "size": _mb(size) if size else "",
+                "passwords": sum(1 for k in (self.settings.get("locks") or {}) if login and k.startswith(login + "/"))}
+
+    def _forget(self, login):
+        """Delete what this account left on this computer: site copies, copies for Claude, saved passwords."""
+        for p in (os.path.join(DATA, "sites", login), os.path.join(DATA, "exports", login), EXCHANGE):
+            if login and os.path.isdir(p):
+                rmtree(p)
+        locks = self.settings.get("locks") or {}
+        for k in [k for k in locks if k.startswith(login + "/")]:
+            locks.pop(k)
+        self.settings.pop("inbox", None)
+        self.settings.pop("last", None)
+        self.save_settings()
+
+    def sign_out(self, forget=False):
+        with self.lock:
+            if self.job.get("running"):
+                raise Problem("Wait until the current job has finished.")
+            if not self.hub.sign_in_state():
+                return {"account": ""}
+            login = self.hub.login
+            if FAKE:
+                self.hub.signed_out = True
+            else:
+                code, out, err = run(["gh", "auth", "logout", "--hostname", "github.com", "--user", login], timeout=60)
+                if code != 0 and "unknown flag" in (err + out):        # older GitHub CLI
+                    code, out, err = run(["gh", "auth", "logout", "--hostname", "github.com"], timeout=60)
+                msg = (err or out).strip()
+                if code != 0 and "not logged" not in msg.lower():
+                    if "GH_TOKEN" in msg or "GITHUB_TOKEN" in msg:
+                        raise Problem("GitHub is signed in on this computer through a GH_TOKEN setting, so Site Publisher "
+                                      "can't sign it out. Remove GH_TOKEN from Windows' environment variables, then open "
+                                      "Site Publisher again.")
+                    raise Problem("Could not sign out: %s" % (msg.splitlines()[-1] if msg else "the GitHub CLI did not answer."))
+            self._close()
+            if forget:
+                self._forget(login)
+            else:
+                self.settings.pop("last", None)
+                self.save_settings()
+            self.hub.login, self.hub.user_id, self.hub.site_names, self.hub.served = "", "", None, {}
+            self.notes = []
+            return {"account": login}
+
+    @staticmethod
+    def _desktop():
+        if WIN:
+            try:
+                import ctypes
+                buf = ctypes.create_unicode_buffer(260)
+                if ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf) == 0:   # CSIDL_DESKTOPDIRECTORY
+                    return buf.value
+            except Exception:
+                pass
+        return os.path.join(os.path.expanduser("~"), "Desktop")
+
+    def uninstall_info(self):
+        app = os.path.dirname(HERE)
+        shortcut = os.path.join(self._desktop(), "Site Publisher.lnk")
+        signed = self.hub.sign_in_state() if self.hub.tools()["gh"] else False
+        instr = sorted(n for n in os.listdir(INSTR_DIR) if n.lower().endswith((".md", ".txt"))) if os.path.isdir(INSTR_DIR) else []
+        dev = os.path.isdir(os.path.join(app, ".git"))
+        items = [{"what": "Site Publisher (this program)", "path": app, "size": _mb(self._size(app)),
+                  "keep": dev, "why": "It is a Git checkout, so it is left in place." if dev else ""}]
+        if os.path.isdir(DATA):
+            items.append({"what": "Copies of your sites, settings and saved passwords", "path": DATA, "size": _mb(self._size(DATA))})
+        if os.path.isdir(EXCHANGE):
+            items.append({"what": "Copies made for Claude", "path": EXCHANGE, "size": _mb(self._size(EXCHANGE))})
+        if os.path.isfile(shortcut):
+            items.append({"what": "Desktop shortcut", "path": shortcut, "size": ""})
+        docs = os.path.dirname(os.path.dirname(EXCHANGE))
+        return {"items": items, "instructions": instr, "keepTo": os.path.join(docs, "Site Publisher instructions"),
+                "account": self.hub.login if signed else "", "unpublished": self._unpublished() if signed else {},
+                "windows": WIN}
+
+    def uninstall(self, keep_instructions=True, sign_out=False):
+        """Delete everything Site Publisher put on this computer. Returns what was done; the app then exits."""
+        with self.lock:
+            if self.job.get("running"):
+                raise Problem("Wait until the current job has finished.")
+            info = self.uninstall_info()
+            done = {"kept": "", "signedOut": "", "left": []}
+            if sign_out and info["account"]:
+                done["signedOut"] = self.sign_out(False)["account"]
+            if keep_instructions and info["instructions"]:
+                dest = info["keepTo"]
+                os.makedirs(dest, exist_ok=True)
+                for n in info["instructions"]:
+                    target = os.path.join(dest, n)
+                    if os.path.exists(target) and not filecmp.cmp(os.path.join(INSTR_DIR, n), target, shallow=False):
+                        base, ext = os.path.splitext(n)
+                        target = os.path.join(dest, "%s (from Site Publisher)%s" % (base, ext))
+                    shutil.copy2(os.path.join(INSTR_DIR, n), target)
+                done["kept"] = dest
+            self._close()
+            for it in info["items"]:
+                p = it["path"]
+                if it.get("keep") or p == os.path.dirname(HERE):
+                    continue
+                try:
+                    if os.path.isdir(p):
+                        rmtree(p)
+                    elif os.path.isfile(p):
+                        os.remove(p)
+                except OSError:
+                    done["left"].append(p)
+            parent = os.path.dirname(EXCHANGE)          # Documents\Site Publisher, if nothing else is in it
+            try:
+                if os.path.isdir(parent) and not os.listdir(parent):
+                    os.rmdir(parent)
+            except OSError:
+                pass
+            app = os.path.dirname(HERE)
+            self._remove_app_later = None if info["items"][0].get("keep") else app
+            done["app"] = "" if info["items"][0].get("keep") else app
+            return done
+
+    def remove_app_and_exit(self):
+        """Called after the answer has gone back to the browser: delete the program folder, then stop."""
+        app = getattr(self, "_remove_app_later", None)
+        time.sleep(0.8)
+        if app and os.path.isfile(os.path.join(app, "app", "server.py")):
+            if WIN:
+                # This program, and the black window that started it, are still using the folder, so a small
+                # script in the temp folder waits until they have closed, deletes the folder, then deletes itself.
+                script = os.path.join(tempfile.gettempdir(), "site-publisher-uninstall.cmd")
+                with open(script, "w", encoding="mbcs", newline="") as f:
+                    f.write('@echo off\r\ncd /d "%%TEMP%%"\r\n'
+                            'for /l %%%%i in (1,1,40) do (\r\n'
+                            '  rmdir /s /q "%s" 2>nul\r\n'
+                            '  if not exist "%s" goto done\r\n'
+                            '  timeout /t 1 /nobreak >nul\r\n'
+                            ')\r\n:done\r\n(goto) 2>nul & del "%%~f0"\r\n' % (app, app))
+                subprocess.Popen(["cmd", "/c", script], cwd=tempfile.gettempdir(), close_fds=True,
+                                 creationflags=NO_WINDOW | 0x00000200)       # no window, own process group
+            else:
+                os.chdir(tempfile.gettempdir())
+                rmtree(app)
+        os._exit(0)
+
     # --- handing a page to Claude ---------------------------------------------------------
     def _exports_dir(self):
         d = os.path.join(DATA, "exports", self.hub.login or "me", self.repo)
@@ -3040,6 +3229,7 @@ class Handler(BaseHTTPRequestHandler):
     def route(self, path, d):
         a = APP
         free = ("/api/review/keep", "/api/review/cancel", "/api/review/redo", "/api/useindex", "/api/quit", "/api/refresh",
+                "/api/uninstall/info",
                 "/api/reveal", "/api/claude/open", "/api/instr/read", "/api/instr/save", "/api/instr/use")
         if a.review and path not in free:
             raise Problem("Keep or cancel the change you are looking at first.")
@@ -3050,7 +3240,9 @@ class Handler(BaseHTTPRequestHandler):
             a.hub.login = ""
             a.hub.site_names = None
         elif path == "/api/login":
-            if WIN:
+            if FAKE:
+                a.hub.signed_out = False
+            elif WIN:
                 subprocess.Popen(["cmd", "/c", "gh auth login --web --git-protocol https & echo. & echo You can close this window. & pause"],
                                  creationflags=NEW_CONSOLE)
             else:
@@ -3147,6 +3339,16 @@ class Handler(BaseHTTPRequestHandler):
             a.discard()
         elif path == "/api/undo":
             a.undo()
+        elif path == "/api/signout/info":
+            return a.sign_out_info()
+        elif path == "/api/signout":
+            a.sign_out(bool(d.get("forget")))
+        elif path == "/api/uninstall/info":
+            return a.uninstall_info()
+        elif path == "/api/uninstall":
+            done = a.uninstall(bool(d.get("keepInstructions", True)), bool(d.get("signOut")))
+            threading.Thread(target=a.remove_app_and_exit, daemon=True).start()
+            return done
         elif path == "/api/quit":
             threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0)), daemon=True).start()
         else:

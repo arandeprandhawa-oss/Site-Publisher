@@ -2,7 +2,7 @@
 
 A small Windows app that puts HTML pages on your GitHub Pages sites. You add the page; it makes the tab, the index card, the totals, the zoom and the upload.
 
-Current version: **1.8**
+Current version: **1.9**
 
 📘 **[Illustrated guide (PDF)](Site%20Publisher%20Guide.pdf)**: every screen, with annotated screenshots and step-by-step instructions.
 
@@ -18,6 +18,7 @@ Current version: **1.8**
 - **Built-in editors.** There's a code editor with photos and math folded into markers, an Inspect mode that works like a browser's "Inspect element", and a card editor.
 - **Quick fix.** It checks your computer, GitHub and the live site, and repairs what it can.
 - **Undo last publish** and **Discard changes** if anything goes wrong.
+- **Sign out** of GitHub, and **Uninstall** with one button. Both show exactly what will happen first.
 
 ## Requirements
 

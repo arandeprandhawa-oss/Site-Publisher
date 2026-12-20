@@ -75,3 +75,9 @@ The app only talks to your computer and GitHub.
 ## Credits
 
 The code editor is [CodeMirror 5](https://codemirror.net/5/) (MIT licence), included in `app/vendor`.
+
+## License
+
+Site Publisher is free and open source, released into the **public domain** under [The Unlicense](LICENSE). You can copy, change, share or sell it, for any purpose, with no conditions and no credit needed.
+
+The one exception is CodeMirror in `app/vendor`. It is someone else's code under its own MIT licence, so keep its `codemirror-LICENSE.txt` beside it if you pass it on.

@@ -575,6 +575,7 @@ class App:
                                           if self.review else None),
                                "withClaude": sorted(self.exports), "claudeReady": self.claude_ready(),
                                "inbox": [os.path.basename(p) for p, _ in self.inbox_ready()],
+                               "mdInbox": [os.path.basename(p) for p, _ in self.md_ready()],
                                "repoUrl": "" if FAKE else "https://github.com/%s/%s" % (hub.login, self.repo),
                                "lock": self.lock_info(), "images": self.images_info()}
         return out
@@ -1740,6 +1741,185 @@ class App:
     def inbox_dir(self):
         return os.path.join(EXCHANGE, "New pages", self.repo)
 
+    # --- an instructions file, written by Claude after it interviews you ----------------------
+    # Site Publisher puts a brief (the interview to run and the file to write), its starting file, the site's index
+    # page and a list of the pages into "For Claude\New instructions\Read these", and opens Claude on that folder.
+    # Claude asks its questions, then saves the finished .md into "New instructions"; Site Publisher notices it there.
+    MD_BRIEF = """# Write my instructions file for "{title}"
+
+My Site Publisher app gives an instructions file (.md) to an AI every time I make a new page for my lecture-notes
+website, together with the lecture material for that page. Your job is to write that instructions file. It has to be
+complete and precise: the AI that makes the pages follows it word for word and cannot ask me anything.
+
+{note}Do this in two parts.
+
+## Part 1: interview me first
+
+Do not write the file yet. Ask me questions in short rounds of 2 to 4 questions. Whenever you have a tool for
+multiple-choice questions (a pop-up with options I can click), use it: give sensible options, say which one you
+recommend, and leave room for my own answer. Wait for my answers before the next round. Cover at least:
+
+1. **The course:** code and name, school, term, instructor, and how it is organised (lectures, sections, chapters, tests).
+2. **The textbook:** title, edition and authors, and how a page should cite it (section, page, figure and example numbers).
+3. **What each page is made from:** photos of the whiteboard in a lecture PDF, slides, typed notes or a textbook section,
+   and what to do with parts that are blurry or unreadable.
+4. **What goes on a page, and in what order:** the board work typed out with shorthand written in full, definitions and
+   theorems, worked examples, my instructor's notation and conventions, a short explanation after each board, summaries,
+   key-formula boxes, practice problems with hidden answers, links to related pages.
+5. **Visuals and simulations:** which kinds suit this subject (redrawn diagrams, graphs, 3-D figures I can drag to rotate,
+   sliders that change a value and redraw, step-by-step animations, probability or data simulators, small calculators),
+   how many per page, where they go, and how they must work on a phone or iPad.
+6. **Math:** how it is typeset so the page works offline (nothing loaded from the internet), and any notation rules.
+7. **The original photos:** whether to include them, for example as tap-to-enlarge thumbnails with their PDF page numbers,
+   and whether they stay pinned beside the text while I scroll.
+8. **Look and feel:** colours, fonts, light or dark, width, and what it should match in the attached index.html.
+9. **Anything I always want, or never want.**
+
+Keep going until you could write the file without guessing (usually 4 to 6 rounds). Then show me a short summary of my
+answers and let me correct it.
+
+## Part 2: write the file
+
+Write one detailed .md file, organised with headings, written as direct instructions to the AI that makes the pages.
+
+- Start from the attached "Site Publisher starting file.md"{base}. Keep its "Every page must have" and "If you change
+  the index page" sections word for word, because Site Publisher depends on them: one self-contained .html file that
+  works offline, a link back to index.html, the row of section buttons described there, and the site-card block in the
+  page's <head>.
+- Add everything from the interview, and be specific: exact rules, the order of the sections on a page, a description
+  of each kind of visual and simulation and exactly how it should behave, and how to cite the textbook.
+- End with a checklist the AI must go through before it hands over a page.
+- Use the attached index.html{pages} so new pages match the site.
+
+{deliver}
+"""
+    MD_SAVE = ("When the file is finished, save it into the folder I attached (the \"New instructions\" folder itself, "
+               "not \"Read these\") as one .md file with a short, clear name, for example \"math-2321-calc-3.md\". "
+               "Do not zip it. My Site Publisher app picks it up from that folder by itself.")
+    MD_DOWNLOAD = ("When the file is finished, give it to me as one .md file to download (not only as text in the chat), "
+                   "with a short, clear name such as \"math-2321-calc-3.md\". I add it to Site Publisher by dropping it "
+                   "on its window.")
+
+    def md_dir(self):
+        return os.path.join(EXCHANGE, "New instructions")
+
+    def md_setup(self, kind="claude", base="", note=""):
+        """Get the brief and the files Claude reads ready, and the link that opens Claude on them."""
+        self.need()
+        with self.lock:
+            d = self.md_dir()
+            ref = os.path.join(d, "Read these")
+            os.makedirs(ref, exist_ok=True)
+            for n in os.listdir(ref):                 # our own copies from last time
+                q = os.path.join(ref, n)
+                if os.path.isfile(q):
+                    try:
+                        os.remove(q)
+                    except OSError:
+                        pass
+            attach = []
+
+            def put(name, data):
+                dest = os.path.join(ref, name)
+                with open(dest, "wb") as f:
+                    f.write(data)
+                attach.append(dest)
+
+            put("Site Publisher starting file.md",
+                self.MD_TEMPLATE.format(section=self.SECTION_RULE, search=self.SEARCH_RULE).encode("utf-8"))
+            basefile = ""
+            if base:
+                bp = self._instr_path(base)
+                if not bp:
+                    raise Problem("That instructions file is not there any more.")
+                basefile = os.path.basename(bp)
+                with open(bp, "rb") as f:
+                    put("My current file - " + basefile, f.read())
+            s = self.site
+            ix = s.index_tab()
+            if ix:
+                with open(s.path(ix["file"]), "rb") as f:
+                    put("index.html", f.read())
+            cards = s.cards()
+            lines = []
+            for t in s.tabs:
+                c = cards.get(os.path.basename(t["file"]).lower())
+                if c is not None:
+                    lines.append("%s | %s | %s" % (c.num, c.title, " · ".join(c.meta)))
+            if lines:
+                put("Pages already on the site.txt",
+                    ("Pages already on the site (number | title | labels):\n\n" + "\n".join(lines) + "\n").encode("utf-8"))
+            gpt = kind == "gpt"
+            note = (note or "").strip()
+            brief = self.MD_BRIEF.format(
+                title=s.title,
+                note=("What I want to tell you first: %s\n\n" % note) if note else "",
+                base=(' and the attached copy of my current file ("My current file - %s"): keep what still fits and '
+                      'improve the rest' % basefile) if basefile else "",
+                pages=" and the list of pages already on the site" if lines else "",
+                deliver=self.MD_DOWNLOAD if gpt else self.MD_SAVE)
+            put("Brief - how to write my instructions file.md", brief.encode("utf-8"))
+            # files already sitting in the folder are not news
+            self._md_mark(self._md_scan(all_files=True))
+            short = ('Read the attached "Brief - how to write my instructions file.md" and follow it exactly. '
+                     'Start with Part 1: interview me about my "%s" course before you write anything.' % s.title)
+            self._md_link = "claude://cowork/new?q=%s&folder=%s%s" % (
+                quote(short, safe=""), quote(d, safe=""), "".join("&file=" + quote(p, safe="") for p in attach))
+            self._md_chat = "claude://claude.ai/new?q=%s" % quote(brief[:12000], safe="")
+            return {"folder": d, "ask": brief, "attached": [os.path.basename(p) for p in attach], "refFolder": ref}
+
+    def _md_scan(self, all_files=False):
+        """Finished instructions files in the New instructions folder (not in Read these): [(path, sig)]."""
+        d = self.md_dir()
+        out = []
+        if not os.path.isdir(d):
+            return out
+        now = time.time()
+        for n in sorted(os.listdir(d)):
+            p = os.path.join(d, n)
+            if not n.lower().endswith((".md", ".txt")) or not os.path.isfile(p):
+                continue
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            if not all_files and now - st.st_mtime < 3:        # still being written
+                continue
+            out.append((p, "%d-%d" % (st.st_mtime_ns, st.st_size)))
+        return out
+
+    def _md_mark(self, items):
+        seen = self.settings.setdefault("mdinbox", {})
+        for p, sig in items:
+            seen[p] = sig
+        self.save_settings()
+
+    def md_ready(self):
+        seen = self.settings.get("mdinbox") or {}
+        return [(p, sig) for p, sig in self._md_scan() if seen.get(p) != sig]
+
+    def md_take(self, use=True):
+        """Copy the instructions file(s) Claude saved into the instructions folder. A different file with the same
+        name is kept: the new one gets -2, -3 ... added to its name."""
+        with self.lock:
+            items = self.md_ready()
+            if not items:
+                raise Problem("There is no new instructions file waiting.")
+            saved = []
+            for p, _ in items:
+                with open(p, "rb") as f:
+                    data = f.read()
+                name, _ = self.add_instructions(os.path.basename(p), data, rename=True,
+                                                use=bool(use and self.repo and len(items) == 1))
+                saved.append(name)
+            self._md_mark(self._md_scan(all_files=True))
+            out = self.new_page_info() if self.site else {}
+            out.update(savedFiles=saved, used=bool(use and self.repo and len(items) == 1))
+            return out
+
+    def md_ignore(self):
+        self._md_mark(self._md_scan(all_files=True))
+
     def instruction_files(self):
         """Instruction files to choose from: the ones shipped with the app plus any the user added."""
         out = []
@@ -2640,6 +2820,10 @@ class App:
             link = getattr(self, "_new_link" if kind == "new" else "_new_chat", "")
             if not link:
                 raise Problem("Press the button again.")
+        elif kind in ("md", "mdchat"):
+            link = getattr(self, "_md_link" if kind == "md" else "_md_chat", "")
+            if not link:
+                raise Problem("Press the button again.")
         elif kind in ("all", "allchat"):
             if kind == "all":
                 link = getattr(self, "_all_link", "")
@@ -2666,6 +2850,12 @@ class App:
         return {"link": link, "opened": opened}
 
     def reveal(self, rel):
+        if rel == "@md":
+            d = self.md_dir()
+            os.makedirs(d, exist_ok=True)
+            if WIN:
+                subprocess.Popen(["explorer", d])
+            return {"path": d}
         if rel == "@inbox":
             d = self.inbox_dir()
             os.makedirs(d, exist_ok=True)
@@ -3164,7 +3354,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, APP.job)
             if u.path == "/api/claude/ready":
                 return self.send(200, {"ready": APP.claude_ready() if APP.site else [],
-                                       "inbox": [os.path.basename(p) for p, _ in APP.inbox_ready()]})
+                                       "inbox": [os.path.basename(p) for p, _ in APP.inbox_ready()],
+                                       "md": [os.path.basename(p) for p, _ in APP.md_ready()]})
             if u.path == "/api/newpage":
                 return self.send(200, APP.new_page_info())
             if u.path == "/api/source":
@@ -3283,6 +3474,12 @@ class Handler(BaseHTTPRequestHandler):
             return a.use_instructions(d.get("name", ""))
         elif path == "/api/newpage/setup":
             return a.new_page_setup(d.get("md", ""), d.get("kind", "claude"))
+        elif path == "/api/md/setup":
+            return a.md_setup(d.get("kind") or "claude", d.get("base") or "", d.get("note") or "")
+        elif path == "/api/md/take":
+            return a.md_take(bool(d.get("use", True)))
+        elif path == "/api/md/ignore":
+            a.md_ignore()
         elif path == "/api/newpage/take":
             return a.inbox_take()
         elif path == "/api/newpage/ignore":

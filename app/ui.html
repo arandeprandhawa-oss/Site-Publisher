@@ -269,6 +269,10 @@ dialog.wide{max-width:min(620px,94vw)}
 .selbar .grow{flex:1}
 .selbar .btn svg{width:14px;height:14px}
 h2 .btn.small{font:inherit;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none}
+/* instructions file by Claude */
+.aibox{display:flex;gap:14px;align-items:center;justify-content:space-between;background:#eef3fd;border:1px solid #cfdcf7;border-radius:12px;padding:11px 14px;margin:0 0 14px;font-size:13.5px}
+.aibox .btn{white-space:nowrap;flex:none}
+.aibox .aibtns{display:flex;flex-direction:column;gap:6px;flex:none}
 /* sign out and uninstall */
 .setupfoot{margin:22px 0 0;text-align:right}
 .unl{list-style:none;padding:0;margin:4px 0 2px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -368,6 +372,7 @@ const picked = new Set(); // pages checked while selecting
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ICON = {
+  spark:'<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" style="vertical-align:-2px"><path d="M8 1.2l1.5 4.1 4.3 1.5-4.3 1.5L8 12.4 6.5 8.3 2.2 6.8l4.3-1.5zM12.8 10.6l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>',
   signout:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 13.5H3.2a.7.7 0 01-.7-.7V3.2a.7.7 0 01.7-.7h3.3M10.5 11L13.5 8l-3-3M13.3 8H6.5"/></svg>',
   trash:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.5 4.5V3a.8.8 0 01.8-.8h1.4a.8.8 0 01.8.8v1.5M4 4.5l.7 8.6a1 1 0 001 .9h4.6a1 1 0 001-.9l.7-8.6"/></svg>',
   claude:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 1.8v12.4M1.8 8h12.4M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8"/></svg>',
@@ -576,6 +581,11 @@ function renderLeft() {
     h += `<div class="banner" style="margin-top:12px"><b>Claude finished ${n === 1 ? "a new page" : n + " new files"}</b>${esc(site.inbox.slice(0, 3).join(", "))}${n > 3 ? " and more" : ""}. Look at it before anything changes.
       <div class="acts"><button class="btn small primary" id="inbox-take">Preview it</button><button class="btn small" id="inbox-ignore">Ignore</button></div></div>`;
   }
+  if ((site.mdInbox || []).length) {
+    const n = site.mdInbox.length;
+    h += `<div class="banner" style="margin-top:12px"><b>Claude finished ${n === 1 ? "an instructions file" : n + " instructions files"}</b>${esc(site.mdInbox.slice(0, 3).join(", "))}${n > 3 ? " and more" : ""}. ${n === 1 ? "Save it with your instructions files and use it for this website?" : "Save them with your instructions files?"}
+      <div class="acts">${n === 1 ? `<button class="btn small primary" id="md-take">Use it for this website</button><button class="btn small" id="md-keep">Just save it</button>` : `<button class="btn small primary" id="md-keep">Save them</button>`}<button class="btn small" id="md-ignore">Ignore</button></div></div>`;
+  }
   (site.claudeReady || []).forEach(f => {
     const t = site.tabs.find(x => x.file === f); if (!t) return;
     h += `<div class="banner" style="margin-top:12px"><b>Claude saved a new version of “${esc(t.label)}”</b>Look at it before anything changes.
@@ -657,6 +667,15 @@ function wireLeft() {
   $("newpage").onclick = newPageDialog;
   $("uninstall").onclick = uninstallDialog;
   if ($("allclaude")) $("allclaude").onclick = askClaudeAll;
+  const mdTake = async use => {
+    const r = await post("/api/md/take", {use}); if (!r) { render(); return; }
+    const names = r.savedFiles || [];
+    toast(`Saved ${names.join(", ")} with your instructions files.` + (r.used ? " It is used for this website: press Make a new page with Claude to try it." : ""));
+    render();
+  };
+  if ($("md-take")) $("md-take").onclick = () => mdTake(true);
+  if ($("md-keep")) $("md-keep").onclick = () => mdTake(false);
+  if ($("md-ignore")) $("md-ignore").onclick = async () => { await post("/api/md/ignore", {}); render(); };
   if ($("inbox-take")) $("inbox-take").onclick = async () => { if (await post("/api/newpage/take", {}) !== null) afterImport(); else render(); };
   if ($("inbox-ignore")) $("inbox-ignore").onclick = () => act("/api/newpage/ignore", {}, false);
   document.querySelectorAll("[data-claude]").forEach(b => b.onclick = () => askClaudePage(b.dataset.claude));
@@ -892,9 +911,12 @@ setInterval(async () => {
   if (!S || !S.site || S.site.review || document.hidden || S.job.running || $("dlg").open) return;
   try {
     const r = await fetch("/api/claude/ready"); const d = await r.json();
-    const was = JSON.stringify([S.site.claudeReady || [], S.site.inbox || []]);
-    if (JSON.stringify([d.ready, d.inbox]) !== was) {
+    const was = JSON.stringify([S.site.claudeReady || [], S.site.inbox || [], S.site.mdInbox || []]);
+    if (JSON.stringify([d.ready, d.inbox, d.md || []]) !== was) {
       const more = d.inbox.length > (S.site.inbox || []).length;
+      const moreMd = (d.md || []).length > (S.site.mdInbox || []).length;
+      S.site.mdInbox = d.md || [];
+      if (moreMd) toast("Claude finished an instructions file.");
       const edited = d.ready.find(f => !(S.site.claudeReady || []).includes(f));
       S.site.claudeReady = d.ready; S.site.inbox = d.inbox;
       if (more) toast("Claude finished a new page. Press Preview it.");
@@ -916,6 +938,8 @@ async function newPageDialog() {
       <label class="field"><span>Instructions to follow</span>
         <span class="inline"><select id="np-md" style="flex:1;max-width:none;min-width:150px">${info.files.length ? "" : `<option value="">No instructions file yet</option>`}${info.files.map(f => `<option ${f === info.chosen ? "selected" : ""}>${esc(f)}</option>`).join("")}</select>
         <button type="button" class="btn small" id="np-new" title="Write a new instructions file">+ New file…</button>
+        <button type="button" class="btn small" id="np-ai" title="Claude asks you about the course, then writes a detailed instructions file">${ICON.spark} Make one with Claude…</button>
+        <button type="button" class="btn small" id="np-aigpt" title="ChatGPT asks you about the course, then writes a detailed instructions file you drop back here">${ICON.spark} Make one with ChatGPT…</button>
         <button type="button" class="btn small" id="np-edit" ${info.chosen ? "" : "disabled"} title="Change the chosen instructions file">Edit</button>
         <button type="button" class="btn small" id="np-add" title="Copy a .md file from somewhere else into Site Publisher's instructions folder">Use a different file…</button><input type="file" id="np-file" accept=".md,.txt" hidden></span>
         <span class="hint">Remembered for this website. The files are in Site Publisher's instructions folder.</span></label>
@@ -939,6 +963,8 @@ async function newPageDialog() {
     };
     const back = d => { if (d) { info = d; if (d.saved && d.use) info.chosen = d.saved; } draw(); };
     $("np-new").onclick = () => mdEditor({files: info.files, chosen: info.chosen, folder: info.instrFolder, template: info.template}, back);
+    $("np-ai").onclick = () => mdClaudeDialog({files: info.files, chosen: info.chosen}, back);
+    $("np-aigpt").onclick = () => mdClaudeDialog({files: info.files, chosen: info.chosen, ai: "gpt"}, back);
     $("np-edit").onclick = () => mdEditor({files: info.files, chosen: info.chosen, folder: info.instrFolder, original: info.chosen}, back);
     $("np-gpt").onclick = async () => {
       if (!info.chosen) { toast("Choose an instructions file first.", true); return; }
@@ -995,6 +1021,7 @@ async function mdEditor(opts, done) {
   const draw = () => {
     dialog(`<h1>${editing ? "Edit " + esc(opts.original) : "New instructions file"}</h1>
       <p>${editing ? "Change the instructions the AI follows. Saving replaces this file." : "Write the instructions the AI (Claude or ChatGPT) follows when it makes a page. The starting file already asks for the section buttons that follow you as you scroll, and for a search bar on the index. It is saved in Site Publisher's <b>instructions</b> folder, next to the others."}</p>
+      ${editing ? "" : `<div class="aibox"><div><b>Rather not write it yourself?</b> Claude or ChatGPT can interview you about the course (the textbook, the notation, what each page should have, which simulations you want) and write a detailed file for you.</div><div class="aibtns"><button class="btn" id="md-ai">${ICON.spark} Make it with Claude…</button><button class="btn" id="md-aigpt">${ICON.spark} Make it with ChatGPT…</button></div></div>`}
       <div class="inline" style="gap:10px;align-items:flex-end;margin-bottom:13px">
         <label class="field" style="flex:1;margin:0;min-width:220px"><span>File name</span><input type="text" id="md-name" value="${esc(name)}" placeholder="my-instructions.md"></label>
         ${editing ? "" : `<label class="field" style="margin:0"><span>Start from</span><select id="md-start">${opts.template ? `<option value="@template" ${start === "@template" ? "selected" : ""}>Site Publisher's starting file</option>` : ""}<option value="" ${start === "" ? "selected" : ""}>A blank file</option>${opts.files.map(f => `<option value="${esc(f)}" ${f === start ? "selected" : ""}>A copy of ${esc(f)}</option>`).join("")}</select></label>`}
@@ -1032,11 +1059,83 @@ async function mdEditor(opts, done) {
     $("md-save").onclick = () => save(false);
     $("md-use").onclick = () => save(true);
     $("md-cancel").onclick = () => done(null);
+    if ($("md-ai")) $("md-ai").onclick = () => mdClaudeDialog({files: opts.files, chosen: opts.chosen}, done);
+    if ($("md-aigpt")) $("md-aigpt").onclick = () => mdClaudeDialog({files: opts.files, chosen: opts.chosen, ai: "gpt"}, done);
     $("dlg").oncancel = e => { e.preventDefault(); done(null); };
     setTimeout(() => (editing ? $("md-text") : $("md-name")).focus(), 30);
   };
   draw();
 }
+// ---- an instructions file written by Claude, after it interviews you ----------------
+// Claude gets a brief (the interview to run, and what the file must contain), Site Publisher's starting file and the
+// index page, asks its questions, then saves the finished .md where Site Publisher picks it up.
+function mdClaudeDialog(opts, done) {
+  let base = "", note = "";
+  let gpt = opts.ai === "gpt";                 // ChatGPT mode: the brief is pasted, the file comes back by drag and drop
+  const who = () => gpt ? "ChatGPT" : "Claude";
+  $("dlg").classList.add("wide");
+  const draw = () => {
+    dialog(`<h1>Make an instructions file with ${who()}</h1>
+      <p>${who()} interviews you about this course: the textbook, your instructor's notation, what goes on each page, which visuals and simulations you want, how it should look. Then it writes a detailed instructions file${gpt ? " for you to download and drop back here." : ", and the file comes back here by itself."}</p>
+      <label class="field"><span>Start from</span><select id="mc-base" style="width:100%;max-width:none"><option value="">Site Publisher's starting file (a new file)</option>${(opts.files || []).map(f => `<option value="${esc(f)}" ${f === base ? "selected" : ""}>Improve ${esc(f)}</option>`).join("")}</select>
+        <span class="hint">To improve a file you already have, pick it: ${who()} keeps what still fits.</span></label>
+      <label class="field"><span>Anything ${who()} should know first <i style="font-weight:400;color:var(--muted)">(optional)</i></span><textarea id="mc-note" rows="3" placeholder="For example: MATH 2321 Calculus III, Stewart 9th edition. Lots of 3-D figures I can rotate.">${esc(note)}</textarea></label>
+      ${gpt ? `<ol class="steps2">
+        <li><b>Press Open in ChatGPT.</b> The brief is copied, ChatGPT opens in your browser, and the folder with the files to attach opens.</li>
+        <li><b>Paste the brief and attach the files.</b> Paste (Ctrl+V) into ChatGPT and drag in the files from <b>Read these</b>.</li>
+        <li><b>Answer ChatGPT's questions.</b> It asks a few at a time and shows a summary at the end for you to correct.</li>
+        <li><b>Download the .md file and drop it on this window.</b> It is saved with your other instructions files.</li>
+      </ol>
+      <div class="inline"><button class="btn primary" id="mc-gpt">Open in ChatGPT</button><button class="btn" id="mc-show">Show the folder</button><button class="btn" id="mc-swap">Use Claude instead</button></div>` : `<ol class="steps2">
+        <li><b>Press Open in Claude.</b> A new task opens with the brief, Site Publisher's starting file and your index page attached.</li>
+        <li><b>Answer Claude's questions.</b> It asks a few at a time, mostly as options you click. At the end it shows a summary for you to correct.</li>
+        <li><b>Come back here.</b> When Claude saves the file, a notice appears: press <b>Use it for this website</b>.</li>
+      </ol>
+      <div class="inline"><button class="btn primary" id="mc-open">Open in Claude</button><button class="btn" id="mc-gpt" title="Copies the message and opens ChatGPT in your browser">Open in ChatGPT</button><button class="btn" id="mc-chat">Open a normal Claude chat</button><button class="btn" id="mc-show">Show the folder</button></div>
+      <p style="margin:14px 0 0;font-size:13.5px">In a normal chat or ChatGPT, drag in the files from the folder's <b>Read these</b> folder yourself. When you get the .md file to download, drop it on this window: it is saved with your other instructions files.</p>`}
+      <div class="acts"><button class="btn" id="mc-close">Close</button></div>`);
+    $("mc-base").onchange = e => { base = e.target.value; };
+    $("mc-note").oninput = e => { note = e.target.value; };
+    const shut = () => done(null);            // back to the window this was opened from
+    $("mc-close").onclick = shut;
+    $("dlg").oncancel = e => { e.preventDefault(); shut(); };
+    const setup = kind => post("/api/md/setup", {kind, base, note});
+    if ($("mc-swap")) $("mc-swap").onclick = () => { gpt = false; draw(); };
+    if ($("mc-open")) $("mc-open").onclick = async () => {
+      if (!(await setup("claude"))) return;
+      if (await openClaude({kind: "md"})) toast("Claude is opening. Answer its questions, then come back here.");
+    };
+    if ($("mc-chat")) $("mc-chat").onclick = async () => {
+      const r = await setup("claude"); if (!r) return;
+      try { await navigator.clipboard.writeText(r.ask); } catch (e) {}
+      post("/api/reveal", {file: "@md"});
+      if (await openClaude({kind: "mdchat"})) toast("The brief is copied. Drag in the files from Read these.");
+    };
+    $("mc-gpt").onclick = async () => {
+      const w = window.open("https://chatgpt.com/", "_blank");
+      try { if (w) w.opener = null; } catch (e) {}
+      const r = await setup("gpt"); if (!r) return;
+      let copied = false; try { await navigator.clipboard.writeText(r.ask); copied = true; } catch (e) {}
+      post("/api/reveal", {file: "@md"});
+      dialog(`<h1>Open in ChatGPT</h1>
+        <p>ChatGPT cannot save into your folders, so the file comes back by drag and drop.</p>
+        <ol class="steps2">
+          <li><b>${copied ? "The brief is copied." : "Copy the brief"}</b> ${w ? "ChatGPT opened in your browser:" : "Open chatgpt.com in your browser,"} click in the message box and paste (Ctrl+V).</li>
+          <li><b>Attach these files</b> from the <b>Read these</b> folder that opened:<div class="chips" style="margin-top:6px">${r.attached.filter(n => !/^Brief/.test(n)).map(n => `<span>${esc(n)}</span>`).join("")}</div></li>
+          <li><b>Answer ChatGPT's questions.</b></li>
+          <li><b>Download the .md file and drop it on this window.</b> It is saved with your other instructions files.</li>
+        </ol>
+        <div class="inline"><button class="btn" id="mg-copy">${copied ? "Copy the brief again" : "Copy the brief"}</button><button class="btn" id="mg-show">Show the folder</button></div>
+        <div class="acts"><button class="btn primary" id="mg-done">Done</button></div>`);
+      $("mg-copy").onclick = () => copyText(r.ask, "Brief copied. Paste it into ChatGPT.");
+      $("mg-show").onclick = () => post("/api/reveal", {file: "@md"}).then(x => { if (x && S.fake) toast(x.path); });
+      $("mg-done").onclick = shut;
+    };
+    $("mc-show").onclick = () => post("/api/reveal", {file: "@md"}).then(r => { if (r && S.fake) toast(r.path); });
+  };
+  draw();
+}
+
 async function postRaw(path, body) {
   const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-SP": "1"}, body: JSON.stringify(body || {})});
   const data = await r.json().catch(() => ({error: "The app did not answer."}));

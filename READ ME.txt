@@ -97,6 +97,30 @@ INSTRUCTIONS FILES (.md)
     Publisher.bat". Files you added with an older Site Publisher (with "Use a
     different file") are still listed and still work.
 
+LET CLAUDE OR CHATGPT WRITE YOUR INSTRUCTIONS FILE
+  The better your instructions file, the better every page. In the Make a
+  new page window (or at the top of the New instructions file window), press
+  "Make one with Claude..." or "Make one with ChatGPT...".
+  - Start from: a new file built on Site Publisher's starting file, or
+    "Improve" a file you already have (it keeps what still fits).
+  - Optional: tell it the course, textbook and what you care about first.
+  - It interviews you a few questions at a time: the course and instructor,
+    the textbook and how to cite it, what each page is made from, what goes
+    on a page and in what order, your instructor's notation, which visuals
+    and simulations you want (3-D figures, sliders, animations, simulators),
+    the math, the original photos, and the look. At the end it shows a
+    summary for you to correct, then writes a detailed file.
+  - With Claude: press "Open in Claude". Claude saves the file into
+    Documents\Site Publisher\For Claude\New instructions, and a notice
+    appears in Site Publisher: press "Use it for this website" (or "Just
+    save it").
+  - With ChatGPT: press "Open in ChatGPT". The brief is copied and ChatGPT
+    opens. Paste it, drag in the files from the "Read these" folder that
+    opens, answer the questions, then download the .md file and drop it on
+    the Site Publisher window.
+  - If a file with the same name already exists, yours is kept and the new
+    one is saved with -2 added to its name.
+
 QUICK FIX
   The Quick fix button (top right) checks three things and repairs what it can:
   - This computer: cards, totals, tab bar and zoom; stuck locks; broken links.

@@ -21,6 +21,7 @@ import time
 import traceback
 import urllib.request
 import webbrowser
+import zipfile
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
@@ -45,6 +46,7 @@ else:
     _docs = os.path.join(os.path.expanduser("~"), "Documents")
     EXCHANGE = os.path.join(_docs if os.path.isdir(_docs) else os.path.expanduser("~"), "Site Publisher", "For Claude")
 INSTR_DIR = os.path.join(os.path.dirname(HERE), "instructions")
+BACKUPS = os.path.join(os.path.dirname(EXCHANGE), "Deleted websites")   # Documents\Site Publisher\Deleted websites
 NO_WINDOW = 0x08000000 if WIN else 0
 NEW_CONSOLE = 0x00000010 if WIN else 0
 RAW_REF = "refs/site-publisher/github"      # GitHub's main branch exactly as it is (sealed or plain)
@@ -122,6 +124,7 @@ class Hub:
         self.site_names = None
         self.served = {}         # repo -> settings of the copy GitHub shows (password on and/or images off)
         self.signed_out = False  # tests only: the fake GitHub account was signed out
+        self.no_delete = bool(FAKE and os.environ.get("SP_FAKE_NODELETE"))   # tests only: no permission to delete yet
 
     def tools(self):
         return {"git": bool(shutil.which("git")), "gh": bool(FAKE) or bool(shutil.which("gh"))}
@@ -328,6 +331,39 @@ class Hub:
             return
         run(["gh", "repo", "create", "%s/%s" % (self.login, repo), "--public", "--description",
              title.replace('"', "") + " - published with Site Publisher"], timeout=60, check=True)
+
+    def can_delete(self):
+        """True if the GitHub sign-in may delete repositories, False if it may not, None if GitHub doesn't say."""
+        if FAKE:
+            return not getattr(self, "no_delete", False)
+        code, out, _ = run(["gh", "api", "-i", "user"], timeout=30)
+        if code != 0:
+            return None
+        for line in out.splitlines():
+            if line.lower().startswith("x-oauth-scopes:"):
+                return "delete_repo" in [x.strip() for x in line.split(":", 1)[1].split(",")]
+            if not line.strip():
+                break
+        return None             # a token without classic scopes: just try
+
+    def delete_repo(self, repo):
+        if FAKE:
+            if getattr(self, "no_delete", False):
+                raise Problem("NEEDS_DELETE_SCOPE")
+            rmtree(self.remote(repo))
+            cfg = self.remote(repo)[:-4] + ".pages.json"
+            if os.path.isfile(cfg):
+                os.remove(cfg)
+            return
+        name = "%s/%s" % (self.login, repo)
+        code, out, err = run(["gh", "repo", "delete", name, "--yes"], timeout=120)
+        if code != 0 and "unknown flag" in (err + out):            # older GitHub CLI
+            code, out, err = run(["gh", "repo", "delete", name, "--confirm"], timeout=120)
+        if code != 0:
+            msg = (err or out).strip()
+            if "delete_repo" in msg or "admin rights" in msg.lower() or "403" in msg:
+                raise Problem("NEEDS_DELETE_SCOPE")
+            raise Problem("GitHub did not delete %s: %s" % (repo, msg.splitlines()[-1] if msg else "no answer"))
 
     def exists(self, repo):
         if FAKE:
@@ -2460,6 +2496,111 @@ Write one detailed .md file, organised with headings, written as direct instruct
             self.notes = []
             return {"account": login}
 
+    # --- delete a website ------------------------------------------------------------------
+    # Deletes the repository on GitHub (the live site goes with it) after saving a zip of its files in
+    # Documents\Site Publisher\Deleted websites, then forgets everything this computer kept for it.
+    def _site_dir(self, repo):
+        return os.path.join(DATA, "sites", self.hub.login, repo)
+
+    def delete_info(self, repo=""):
+        if not self.hub.sign_in_state():
+            raise Problem("You are not signed in to GitHub.")
+        repo = repo or self.repo
+        if not repo:
+            raise Problem("Choose a website first.")
+        d = self._site_dir(repo)
+        n = 0
+        if os.path.isdir(os.path.join(d, ".git")):
+            code, st, _ = run(["git", "-C", d, "status", "--porcelain=v1"], timeout=60)
+            n = sum(1 for line in st.splitlines() if line.strip() and not line.endswith("README.md")) if code == 0 else 0
+        served = self.hub.served.get(repo) or {}
+        return {"repo": repo, "account": self.hub.login, "url": self.hub.default_url(repo) if repo != self.repo else (self.url or self.hub.default_url(repo)),
+                "repoUrl": "https://github.com/%s/%s" % (self.hub.login, repo), "unpublished": n,
+                "local": os.path.isdir(d), "locked": bool(served.get("salt") or served.get("missing")),
+                "canDelete": self.hub.can_delete(), "backups": BACKUPS, "open": repo == self.repo}
+
+    def delete_permission(self):
+        """Ask GitHub to let this sign-in delete repositories: the same short-code window as signing in."""
+        if FAKE:
+            self.hub.no_delete = False
+            return
+        if not WIN:
+            raise Problem("Run 'gh auth refresh -h github.com -s delete_repo' in a terminal, then press Check again.")
+        subprocess.Popen(["cmd", "/c", "gh auth refresh --hostname github.com --scopes delete_repo & echo. & "
+                          "echo You can close this window. & pause"], creationflags=NEW_CONSOLE)
+
+    def _backup(self, repo):
+        """Zip the website's files into BACKUPS. Uses this computer's copy (it has any unpublished changes);
+        otherwise downloads the files from GitHub first. Returns (zip path, whether the files are locked)."""
+        src, tmp, locked = self._site_dir(repo), "", False
+        if not (os.path.isdir(os.path.join(src, ".git")) and
+                run(["git", "-C", src, "rev-parse", "--verify", "--quiet", "HEAD"])[0] == 0):
+            tmp = tempfile.mkdtemp(prefix="sp-backup-")
+            src = os.path.join(tmp, repo)
+            code, out, err = run(["git", "clone", "--quiet", "--depth", "1", "-c", "core.longpaths=true",
+                                  self.hub.remote(repo), src], timeout=900)
+            if code != 0:
+                rmtree(tmp)
+                raise Problem("Could not download %s from GitHub to save a copy: %s" % (repo, ((err or out).splitlines() or [""])[-1]))
+            served = self.hub.served.get(repo) or {}
+            locked = bool(served.get("salt") or served.get("missing"))
+        os.makedirs(BACKUPS, exist_ok=True)
+        zp = os.path.join(BACKUPS, "%s %s.zip" % (repo, time.strftime("%Y-%m-%d %H%M")))
+        try:
+            with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
+                for root, dirs, files in os.walk(src):
+                    dirs[:] = [x for x in dirs if x != ".git"]
+                    for f in files:
+                        full = os.path.join(root, f)
+                        z.write(full, os.path.join(repo, os.path.relpath(full, src)))
+        finally:
+            if tmp:
+                rmtree(tmp)
+        return zp, locked
+
+    def _forget_site(self, repo):
+        """Everything this computer kept for one website: its copy, copies for Claude, password, settings."""
+        login = self.hub.login
+        for p in (self._site_dir(repo), os.path.join(DATA, "exports", login, repo),
+                  os.path.join(EXCHANGE, "New pages", repo), os.path.join(EXCHANGE, "All pages", repo)):
+            if os.path.isdir(p):
+                rmtree(p)
+        zp = os.path.join(EXCHANGE, "All pages", "%s - all pages.zip" % repo)
+        if os.path.isfile(zp):
+            os.remove(zp)
+        (self.settings.get("locks") or {}).pop("%s/%s" % (login, repo), None)
+        for key in ("instructions", "inbox"):
+            (self.settings.get(key) or {}).pop(repo, None)
+        if self.settings.get("last") == repo:
+            self.settings.pop("last", None)
+        self.save_settings()
+
+    def delete_site(self, repo, typed, backup=True):
+        with self.lock:
+            if self.job.get("running"):
+                raise Problem("Wait until the current job has finished.")
+            if not self.hub.sign_in_state():
+                raise Problem("You are not signed in to GitHub.")
+            if not repo or typed.strip() != repo:
+                raise Problem("Type the website's name exactly as shown to delete it.")
+            if not self.hub.exists(repo):
+                raise Problem("%s is not on GitHub any more." % repo)
+            if self.hub.can_delete() is False:
+                raise Problem("NEEDS_DELETE_SCOPE")
+            saved, locked = ("", False)
+            if backup:
+                saved, locked = self._backup(repo)
+            self.hub.delete_repo(repo)
+            if repo == self.repo:
+                self._close()
+            self._forget_site(repo)
+            self.hub.served.pop(repo, None)
+            if self.hub.site_names is not None:
+                self.hub.site_names = [n for n in self.hub.site_names if n != repo]
+            self._last_backup = saved
+            self.notes = [] if not self.repo else self.notes
+            return {"repo": repo, "backup": saved, "locked": locked}
+
     @staticmethod
     def _desktop():
         if WIN:
@@ -2850,6 +2991,11 @@ Write one detailed .md file, organised with headings, written as direct instruct
         return {"link": link, "opened": opened}
 
     def reveal(self, rel):
+        if rel == "@backup":
+            zp = getattr(self, "_last_backup", "")
+            if WIN:
+                subprocess.Popen(["explorer", "/select,", zp] if zp and os.path.isfile(zp) else ["explorer", BACKUPS])
+            return {"path": zp or BACKUPS}
         if rel == "@md":
             d = self.md_dir()
             os.makedirs(d, exist_ok=True)
@@ -3420,7 +3566,7 @@ class Handler(BaseHTTPRequestHandler):
     def route(self, path, d):
         a = APP
         free = ("/api/review/keep", "/api/review/cancel", "/api/review/redo", "/api/useindex", "/api/quit", "/api/refresh",
-                "/api/uninstall/info",
+                "/api/uninstall/info", "/api/delete/info", "/api/delete/permission",
                 "/api/reveal", "/api/claude/open", "/api/instr/read", "/api/instr/save", "/api/instr/use")
         if a.review and path not in free:
             raise Problem("Keep or cancel the change you are looking at first.")
@@ -3430,6 +3576,12 @@ class Handler(BaseHTTPRequestHandler):
             refresh_path()
             a.hub.login = ""
             a.hub.site_names = None
+        elif path == "/api/delete/info":
+            return a.delete_info(d.get("repo") or "")
+        elif path == "/api/delete/permission":
+            a.delete_permission()
+        elif path == "/api/delete":
+            return a.delete_site(d.get("repo") or "", d.get("typed") or "", bool(d.get("backup", True)))
         elif path == "/api/login":
             if FAKE:
                 a.hub.signed_out = False

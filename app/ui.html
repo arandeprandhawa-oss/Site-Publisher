@@ -268,6 +268,7 @@ dialog.wide{max-width:min(620px,94vw)}
 .selbar b{font-size:14px;margin-right:4px}
 .selbar .grow{flex:1}
 .selbar .btn svg{width:14px;height:14px}
+#delsite svg,#s-del svg{width:15px;height:15px}
 h2 .btn.small{font:inherit;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none}
 /* instructions file by Claude */
 .aibox{display:flex;gap:14px;align-items:center;justify-content:space-between;background:#eef3fd;border:1px solid #cfdcf7;border-radius:12px;padding:11px 14px;margin:0 0 14px;font-size:13.5px}
@@ -491,8 +492,9 @@ function renderSetup() {
   if (busy) { setup(`<h1>${esc(busy)}</h1><p>The first time takes a little longer, because the whole site is downloaded.</p>`); return; }
   const list = S.sites.map(n => `<button data-open="${esc(n)}"><b>${esc(n)}</b><small>${esc(S.account.toLowerCase())}.github.io/${esc(n)}/</small></button>`).join("");
   setup(`<h1>Which website?</h1><p>${S.sites.length ? "Pick the site you want to add pages to." : "You do not have a website on GitHub Pages yet."}${S.sitesError ? " " + esc(S.sitesError) : ""}</p>
-    <div class="sites">${list}</div><button class="btn" id="s-new">+ Make a new website</button>`);
+    <div class="sites">${list}</div><div class="inline"><button class="btn" id="s-new">+ Make a new website</button>${S.sites.length ? `<button class="btn danger" id="s-del">${ICON.del}Delete a website…</button>` : ""}</div>`);
   document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openSite(b.dataset.open));
+  if ($("s-del")) $("s-del").onclick = () => deleteSiteDialog("");
   $("s-new").onclick = newSite;
 }
 async function openSite(repo) {
@@ -631,6 +633,7 @@ function renderLeft() {
       <div class="zoomrow"><input type="range" id="zoom" min="50" max="150" step="5" value="${site.zoom}" aria-label="Zoom for every page"><output id="zoomout">${site.zoom}%</output></div>
       <span class="hint">100% is normal size. Applies on screens wider than a phone.</span></div>
     <div class="inline" style="margin-top:13px">${site.hasIndex ? "" : `<button class="btn" id="mkindex">Make an index page with a card for every page</button>`}<button class="btn" id="rebuild" title="Writes the tab bar, index totals and zoom again. Use it after updating Site Publisher.">Rebuild the tab bar</button></div>
+    <div class="inline" style="margin-top:10px"><button class="btn danger" id="delsite" title="Delete this website from GitHub. Its live site stops working">${ICON.del}Delete this website…</button></div>
   </div>`;
 
   if (site.issues.length) {
@@ -716,6 +719,7 @@ function wireLeft() {
   if ($("mkindex")) $("mkindex").onclick = () => act("/api/makeindex", {});
   if ($("tidy")) $("tidy").onclick = () => act("/api/tidy", {});
   $("rebuild").onclick = async () => { if (await act("/api/tidy", {})) toast(S.site.pending ? "Rebuilt. Press Publish to put it online." : "Already up to date."); };
+  $("delsite").onclick = () => deleteSiteDialog(S.site.repo);
 }
 // ---- look before you keep --------------------------------------------------
 function resultHtml(r, canRedo) {
@@ -1939,6 +1943,63 @@ async function signOutDialog() {
   draw();
 }
 $("signout").onclick = signOutDialog;
+
+// ---- delete a website ---------------------------------------------------------------
+// Deletes the repository on GitHub, so the live site goes too. A zip of its files is saved first, and the
+// person types the website's name to confirm. GitHub asks once for permission to delete (the short-code window).
+async function deleteSiteDialog(repo) {
+  if (S && S.site && S.site.review) { toast("Keep or cancel the change you are looking at first.", true); return; }
+  if (S && S.job && S.job.running) { toast("Wait until the current job has finished.", true); return; }
+  if (coding && !(await leaveCode())) return;
+  await flushEditor();
+  let info = await post("/api/delete/info", {repo}); if (!info) return;
+  let backup = true, typed = "", asked = false, working = false;
+  $("dlg").classList.add("wide");
+  const shut = () => { $("dlg").classList.remove("wide"); closeDialog(); render(); };
+  const ready = () => typed === info.repo && info.canDelete !== false && !working;
+  const draw = () => {
+    const names = S.sites.includes(info.repo) ? S.sites : [info.repo].concat(S.sites);
+    dialog(`<div class="pwlead"><i class="off">${ICON.trash}</i><div><h1>Delete a website</h1><p>This deletes the website from GitHub: the live site stops working, and its files and history on GitHub are deleted for good. Your other websites are not touched.</p></div></div>
+      <label class="field"><span>Website to delete</span><select id="del-repo" style="width:100%;max-width:none">${names.map(n => `<option ${n === info.repo ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+        <span class="hint">Live at <span class="mono">${esc(info.url)}</span></span></label>
+      ${info.unpublished ? `<div class="callout"><b>Not published yet</b>${info.unpublished} changed file${info.unpublished === 1 ? "" : "s"} on this computer. ${backup ? "They go into the saved copy." : "They will be lost."}</div>` : ""}
+      <label class="choice ${backup ? "on" : ""}"><input type="checkbox" id="del-backup" ${backup ? "checked" : ""}><div><b>Save a copy of its files first</b><span>A zip of every page and image goes into <span class="mono">${esc(info.backups)}</span>, so you can publish it again later.${info.locked && !info.local ? " Its files on GitHub are locked with the site's password, so the copy is locked too." : ""}</span></div></label>
+      ${info.canDelete === false ? `<div class="callout"><b>GitHub needs your OK first</b>Your GitHub sign-in can publish websites, but not delete them yet. Press <strong>Give permission</strong>: a window opens with a short code, like when you signed in. Approve it in your browser, then press <strong>I have given it</strong>.
+        <div class="inline" style="margin-top:9px"><button class="btn primary" id="del-perm">Give permission…</button><button class="btn" id="del-check" ${asked ? "" : "disabled"}>I have given it</button></div></div>` : ""}
+      <label class="field" style="margin-top:14px"><span>To confirm, type <b class="mono" style="color:var(--bad)">${esc(info.repo)}</b></span><input type="text" id="del-typed" value="${esc(typed)}" autocomplete="off" spellcheck="false"></label>
+      <div class="acts"><button class="btn" id="del-cancel">Cancel</button><button class="btn dangerfill" id="del-go" ${ready() ? "" : "disabled"}>${working ? "Deleting…" : "Delete " + esc(info.repo) + " forever"}</button></div>`);
+    $("del-repo").onchange = async e => { const r = await post("/api/delete/info", {repo: e.target.value}); if (r) info = r; typed = ""; draw(); };
+    $("del-backup").onchange = e => { backup = e.target.checked; draw(); };
+    $("del-typed").oninput = e => { typed = e.target.value.trim(); $("del-go").disabled = !ready(); };
+    $("del-cancel").onclick = shut;
+    $("dlg").oncancel = () => $("dlg").classList.remove("wide");
+    if ($("del-perm")) $("del-perm").onclick = async () => { if (await post("/api/delete/permission", {}) !== null) { asked = true; draw(); } };
+    if ($("del-check")) $("del-check").onclick = async () => {
+      const r = await post("/api/delete/info", {repo: info.repo}); if (!r) return; info = r; draw();
+      if (info.canDelete === false) toast("GitHub hasn't given permission yet. Approve the code in your browser, then try again.", true);
+    };
+    $("del-go").onclick = async () => {
+      if (!ready()) return;
+      working = true; draw(); $("del-typed").disabled = true;
+      const r = await postRaw("/api/delete", {repo: info.repo, typed, backup});
+      working = false;
+      if (!r.ok) {
+        if (/NEEDS_DELETE_SCOPE/.test(r.data.error || "")) { info.canDelete = false; draw(); toast("GitHub needs your permission to delete websites.", true); }
+        else { draw(); toast(r.data.error || "Something went wrong.", true); }
+        return;
+      }
+      const d = r.data.reply || {};
+      if (!S.site) { editing = null; coding = null; cm = null; elem = null; inspecting = false; pvRev++; }
+      dialog(`<div class="pwlead"><i>${ICON.trash}</i><div><h1>${esc(d.repo)} is deleted</h1><p>It is gone from GitHub, and its live site stops working within a few minutes.</p></div></div>
+        ${d.backup ? `<p>A copy of its files is saved here:</p><p class="mono" style="color:var(--muted)">${esc(d.backup)}</p>${d.locked ? `<p class="pwnote">The copy is locked with the site's password, like its files on GitHub were.</p>` : ""}` : `<p>No copy of its files was saved.</p>`}
+        <div class="acts">${d.backup ? `<button class="btn" id="dd-show">Show the copy</button>` : ""}<button class="btn primary" id="dd-ok">Done</button></div>`);
+      if ($("dd-show")) $("dd-show").onclick = () => post("/api/reveal", {file: "@backup"}).then(x => { if (x && S.fake) toast(x.path); });
+      $("dd-ok").onclick = shut;
+      $("dlg").oncancel = () => { $("dlg").classList.remove("wide"); render(); };
+    };
+  };
+  draw();
+}
 
 // ---- uninstall ----------------------------------------------------------------
 // Deletes the program folder, its data, the copies for Claude and the desktop shortcut. Websites on GitHub stay.

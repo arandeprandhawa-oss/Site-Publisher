@@ -295,6 +295,22 @@ EDIT A PAGE'S CODE
   - A formula cannot be re-typeset here: to change the math itself, ask Claude
     for a new page and drop it in.
 
+DELETE A WEBSITE
+  This deletes the website from GitHub: the live site stops working, and its
+  files and history on GitHub are deleted for good. Your other websites are
+  not touched.
+  - Press "Delete this website..." at the bottom of the Site panel, or
+    "Delete a website..." on the "Which website?" screen.
+  - "Save a copy of its files first" (ticked) zips every page and image
+    into Documents\Site Publisher\Deleted websites first, so you can publish
+    it again later. Unpublished changes go into the copy too.
+  - The first time, GitHub needs your OK: press "Give permission...". A
+    window opens with a short code, like when you signed in. Approve it in
+    your browser, then press "I have given it".
+  - Type the website's name exactly, then press "Delete ... forever".
+  - To put it back: unzip the copy, make a new website with the same name
+    and drop the files on Site Publisher.
+
 SIGN OUT
   Press Sign out (top right, beside "Signed in as ..."). Site Publisher has no
   account of its own: it uses the GitHub sign-in on this computer (the GitHub

@@ -13,6 +13,7 @@ Current version: **1.10**
 - **Builds the site for you.** It adds tabs in lecture or section order, writes index cards in the same style as the existing ones, recounts the totals and applies the site zoom to every page.
 - **Preview before you keep anything.** Every change shows Before and After, and *Cancel, put it back* restores everything. Nothing goes online until you press **Publish**.
 - **Claude or ChatGPT writes your instructions file.** Press *Make one with Claude* or *Make one with ChatGPT*: it interviews you about the course (textbook, notation, what goes on each page, which visuals and simulations you want) and writes a detailed instructions file, which comes back into Site Publisher.
+- **Delete a website.** Removes it from GitHub after saving a zip of its files, and asks you to type its name first.
 - **Works with Claude and ChatGPT.** It opens Claude with your instructions file attached so you can make or edit pages, sends all your pages to Claude at once, or copies the message for ChatGPT.
 - **Password lock.** Pages are encrypted with AES-256 and HMAC-SHA256, using a key made from your password with PBKDF2. Visitors type the password once. The files on GitHub are locked too.
 - **Images on or off.** You can hide photos on the live site, or delete them from the pages entirely.
